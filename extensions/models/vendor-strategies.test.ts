@@ -133,11 +133,11 @@ for (const model of mimoModels(root)) {
 }
 
 const minimaxIds = ["MiniMax-M3"];
-const minimax31Ids = ["MiniMax-M3.1-Flash"];
-coverage([...minimax31Ids, ...minimaxIds], minimaxThinking, minimaxModels(root));
+const minimaxEffortIds = ["MiniMax-M4", "MiniMax-M3.1-Flash"];
+coverage([...minimaxEffortIds, ...minimaxIds], minimaxThinking, minimaxModels(root));
 // M3.1-Flash-Preview 已随网关目录退役：不保留策略；正式版策略不受影响。
 equal(Object.hasOwn(minimaxThinking, "MiniMax-M3.1-Flash-Preview"), false);
-for (const id of minimax31Ids) {
+for (const id of minimaxEffortIds) {
 	for (const level of levels) {
 		const result = apply(minimaxThinking, id, level, { ...base(), reasoning_split: false, thinking: { type: "disabled", retained: true } }, "anthropic-messages");
 		deepStrictEqual(result.thinking, { type: "adaptive", retained: true });
@@ -160,10 +160,10 @@ for (const id of minimaxIds) {
 		equal(Object.hasOwn(result, "reasoning_effort"), false);
 	}
 }
-// 国内原生 API 明确记录了 M3 / M3.1 的输出上限。
+// M4 的输出上限低于 M3 系列。
 for (const model of minimaxModels(root)) {
-	equal(model.maxTokens, 524288);
-	equal(model.thinkingLevelMap?.off, minimax31Ids.includes(model.id) ? null : undefined);
+	equal(model.maxTokens, model.id === "MiniMax-M4" ? 262144 : 524288);
+	equal(model.thinkingLevelMap?.off, minimaxEffortIds.includes(model.id) ? null : undefined);
 }
 
 const kimiIds = ["k3.1-pro", "k3", "k3-256k", "kimi-for-coding"];

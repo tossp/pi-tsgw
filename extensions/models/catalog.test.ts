@@ -77,17 +77,20 @@ function testModelCapabilities(): void {
 		["glm-5.3", ["text"], 131072],
 		["glm-5.3-flash", ["text", "image"], 131072],
 		["glm-5.4", ["text", "image"], 128000],
+		["MiniMax-M4", ["text", "image"], 262144],
 		["MiniMax-M3.1-Flash", ["text", "image"], 524288],
 	] as const) {
 		const model = models.find((model) => model.id === id)!;
-		const minimax = id === "MiniMax-M3.1-Flash";
+		const minimax = id.startsWith("MiniMax-");
 		const anthropic = id !== "glm-5.3";
 		equal(model.api, anthropic ? "anthropic-messages" : "openai-completions");
 		equal(model.baseUrl, anthropic ? ROOT : `${ROOT}/v1`);
 		equal(model.reasoning, true);
 		deepStrictEqual(model.input, input);
 		if (minimax) {
-			deepStrictEqual(model.cost, { input: 0.1475, output: 0.59, cacheRead: 0.01475, cacheWrite: 0 });
+			deepStrictEqual(model.cost, id === "MiniMax-M4"
+				? { input: 0.7375, output: 2.95, cacheRead: 0.04425, cacheWrite: 0 }
+				: { input: 0.1475, output: 0.59, cacheRead: 0.01475, cacheWrite: 0 });
 		}
 		equal(model.contextWindow, 1000000);
 		equal(model.maxTokens, maxTokens);
@@ -266,6 +269,9 @@ function testEffectiveCatalog(): void {
 		[], "新增 Kimi 不绕过用户过滤");
 	deepStrictEqual(modelsForRoot(ROOT, { exclude: ["*"], include: unselectedKimiIds }), [],
 		"include 不恢复旧 ID 或新增高速版");
+	const m4Id = "MiniMax-M4";
+	deepStrictEqual(effectiveModelsForGateway(ROOT, undefined, new Set([m4Id]), false, false).map(model => model.id), [m4Id]);
+	deepStrictEqual(effectiveModelsForGateway(ROOT, { exclude: [m4Id] }, new Set([m4Id]), false, false), []);
 	const minimaxId = "MiniMax-M3.1-Flash";
 	deepStrictEqual(effectiveModelsForGateway(ROOT, { exclude: ["MINIMAX-*"], include: ["minimax-m3.1*"] },
 		new Set([minimaxId, "MiniMax-M3"]), false, false).map(model => model.id),
