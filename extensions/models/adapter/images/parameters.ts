@@ -30,7 +30,7 @@ export interface TsgwImageParameters {
 }
 export interface TsgwImagesContext extends ImagesContext { tsgw?: TsgwImageParameters }
 /** 多图 SSE 的逐事件用量作用域不明：保留报告，不伪造请求总量。 */
-export type ImageUsageReport = Pick<Usage, "input" | "output" | "cacheRead" | "cacheWrite" | "totalTokens">;
+export type ImageUsageReport = Pick<Usage, "input" | "output" | "imageOutput" | "cacheRead" | "cacheWrite" | "totalTokens">;
 export interface TsgwImagesResult extends AssistantImages {
 	tsgwUsage?: { status: "unaggregated"; reports: ImageUsageReport[] };
 }

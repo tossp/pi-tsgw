@@ -81,3 +81,14 @@ test("parseUsage 保持缓存包含写入、tier 阈值、无效数字不伪造 
 		{ input_tokens: Number.MAX_SAFE_INTEGER, output_tokens: 1 }]) assert.equal(parseUsage({ usage: bad }, selected), undefined);
 	assert.equal(parseUsage({}, selected), undefined);
 });
+
+test("图片输出用量是总输出的子集，缺失或无效的明细不影响总量", () => {
+	const totals = { input_tokens: 10, output_tokens: 8, total_tokens: 18 };
+	for (const image_tokens of [0, 6, 8, 9, -1, 0.5, "6", undefined]) {
+		const usage = parseUsage({ usage: { ...totals, output_tokens_details: { image_tokens } } }, selected)!;
+		assert.equal(usage.output, 8);
+		assert.equal(usage.totalTokens, 18);
+		if (image_tokens === 0 || image_tokens === 6 || image_tokens === 8) assert.equal(usage.imageOutput, image_tokens);
+		else assert.equal(Object.hasOwn(usage, "imageOutput"), false);
+	}
+});

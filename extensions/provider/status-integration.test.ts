@@ -14,7 +14,7 @@ await withUi(async ({ pi, ctx, statuses, notices, choices, dialogs, setConfigure
 		"聊天与分类目录仍完全依赖网关");
 	const failed = { count: ctx.modelRegistry.getAvailable().length, source: "empty" as const,
 		loading: false, error: "目录获取失败" };
-	equal(statuses.get("command:/tsgw"), catalogLabel(failed, false, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel(failed, false, true));
 	equal(restoreCalls(), 1, "每轮启动先执行仅本地 restore");
 	equal(networkRefreshCalls(), 0, "缺凭据不得发起联网刷新");
 	equal(notices.length, 1);
@@ -41,12 +41,12 @@ await withUi(async ({ pi, ctx, statuses, notices, choices, dialogs, setConfigure
 	match(diagnosis, /真实获取时间：未知/);
 	setConfigured(false);
 	pi.invoke("agent_start", {}, ctx);
-	equal(statuses.get("command:/tsgw"), catalogLabel(failed, false, true),
+	equal(statuses.get("command:/tsgw status"), catalogLabel(failed, false, true),
 		"status.error 的红色优先于缺少凭据警告");
 }, "live", "empty");
 
 await withUi(async ({ pi, ctx, statuses, choices, dialogs, dir }) => {
-	deepStrictEqual([...statuses.keys()], ["command:/tsgw"], "底部只保留 TSGW 入口");
+	deepStrictEqual([...statuses.keys()], ["command:/tsgw status"], "底部只保留 TSGW 入口");
 	equal(pi.commands.has("tsgw-search"), false, "搜索模式由工具按次选择，不再注册设置命令");
 	const before = readFileSync(join(dir, "settings.json"), "utf8");
 	choices.push(undefined);
@@ -61,7 +61,7 @@ await withUi(async ({ pi, ctx, statuses, choices, dialogs, dir }) => {
 	]) {
 		ctx.model = model;
 		pi.invoke("model_select", { model }, ctx);
-		deepStrictEqual([...statuses.keys()], ["command:/tsgw"]);
+		deepStrictEqual([...statuses.keys()], ["command:/tsgw status"]);
 		equal(pi.activeTools.includes("tsgw_search"), false);
 		equal(pi.activeTools.includes("other_tool"), true);
 	}

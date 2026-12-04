@@ -76,7 +76,7 @@ test("分类启动目录：缓存交集与过滤生效，不额外联网；状�
 			let label = "";
 			const ctx = { hasUI: true, model: undefined, thinkingLevel: "off",
 				modelRegistry: { getProviderAuthStatus: () => ({ configured: true }) },
-				ui: { setStatus: (statusKey: string, text: string) => { if (statusKey === "command:/tsgw") label = text; } },
+				ui: { setStatus: (statusKey: string, text: string) => { if (statusKey === "command:/tsgw status") label = text; } },
 			};
 			pi.invoke("session_start", { reason: "startup" }, ctx);
 			try {

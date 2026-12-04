@@ -24,7 +24,7 @@ function deferred() {
 
 // 必须使用独立进程：HostSandbox 在导入真实 SDK 前隔离环境、cwd、fetch
 // 及 TCP/TLS/UDP。不使用个人配置，也不执行真实上传。
-test("Pi 1.2 SDK：上传 reachesTools 等待真实 MCP 工具发现", { timeout: 30_000 }, async t => {
+test("Pi SDK：上传 reachesTools 等待真实 MCP 工具发现", { timeout: 30_000 }, async t => {
 	const env = { ...process.env };
 	const cwd = process.cwd();
 	const fetch = globalThis.fetch;
@@ -159,7 +159,7 @@ test("Pi 1.2 SDK：上传 reachesTools 等待真实 MCP 工具发现", { timeout
 					}
 					if (scenario === "cancelled") {
 						cancel.abort();
-						// Pi 1.2 空闲时的 ctx.executeTool 路径不会将本次操作的
+						// Pi 空闲时的 ctx.executeTool 路径不会将本次操作的
 						// signal 传给 tool_call ctx.signal。取消不会解除就绪等待。
 						await sleep(30);
 						assert.equal(settled, false, "上游边界：仅取消操作不会结束就绪等待");

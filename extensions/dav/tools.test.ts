@@ -13,7 +13,7 @@ const card = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID;VALUE=text:card-id\r\nFN:合成�
 const xmlText = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const report = `<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><d:response><d:href>/ab/not-the-uid.vcf</d:href><d:propstat><d:prop><d:getetag>"v1"</d:getetag><c:address-data>${xmlText(card)}</c:address-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`;
 
-function harness(dir: string, fetchImpl?: typeof fetch, version = "1.2.0") {
+function harness(dir: string, fetchImpl?: typeof fetch, version = "1.7.0") {
 	const tools = new Map<string, ToolDefinition<any>>();
 	const handlers = new Map<string, (() => unknown)[]>();
 	const warnings: string[] = [];
@@ -57,10 +57,10 @@ test("兼容宿主始终 deferred 注册，注册和 session_start 不读取文�
 			assert.equal(tool.annotations?.destructiveHint, /_(update|delete)$/.test(tool.name));
 		}
 	} finally { read.mock.restore(); stat.mock.restore(); syncBuiltinESMExports(); rmSync(dir, { recursive: true, force: true }); }
-	for (const version of ["1.1.9", "1.2.0-rc.1", "bad"]) assert.equal(supportsDavTools(version), false);
-	for (const version of ["1.2.0", "1.4.0", "2.0.0"]) assert.equal(supportsDavTools(version), true);
-	const old = harness(dir, undefined, "1.1.0"); old.register(); await old.emit("session_start");
-	assert.equal(old.tools.size, 0); assert.match(old.warnings[0]!, /Pi 1\.2/);
+	for (const version of ["1.6.1", "1.7.0-rc.1", "bad"]) assert.equal(supportsDavTools(version), false);
+	for (const version of ["1.7.0", "1.8.0", "2.0.0"]) assert.equal(supportsDavTools(version), true);
+	const old = harness(dir, undefined, "1.6.1"); old.register(); await old.emit("session_start");
+	assert.equal(old.tools.size, 0); assert.match(old.warnings[0]!, /Pi 1\.7\.0/);
 });
 
 test("缺配置可补齐后重试，不写文件、回显凭据或自动选择账户", async () => {

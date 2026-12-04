@@ -87,8 +87,8 @@ export const generateImages: ProviderImages["generateImages"] = async (model, co
 				const reports = raw.usage_reports.slice(0, 10).flatMap(report => {
 					const usage = parseUsage({ usage: report }, model);
 					if (!usage) return [];
-					const { input, output, cacheRead, cacheWrite, totalTokens } = usage;
-					return [{ input, output, cacheRead, cacheWrite, totalTokens }];
+					const { cost: _cost, ...tokens } = usage;
+					return [tokens];
 				});
 				result.tsgwUsage = { status: "unaggregated", reports };
 			} else {

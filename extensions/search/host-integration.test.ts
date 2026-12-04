@@ -182,10 +182,17 @@ test("Pi SDK 源码宿主：tsgw_search 委托使用运行时认证与真实 Res
 				cacheRead: luna.cost.cacheRead / 1e6 * 20,
 				cacheWrite: luna.cost.cacheWrite * 10 / 1e6,
 			};
-			assert.deepEqual(result.usage, {
-				input: 90, output: 30, cacheRead: 20, cacheWrite: 10, reasoning: 7, totalTokens: 150,
-				cost: { ...cost, total: cost.input + cost.output + cost.cacheRead + cost.cacheWrite, totalFromProvider: false },
-			});
+			assert.ok(result.usage);
+			const { cost: actualCost, ...tokens } = result.usage;
+			assert.deepEqual(tokens, { input: 90, output: 30, cacheRead: 20, cacheWrite: 10, reasoning: 7, totalTokens: 150 });
+			assert.equal(actualCost.totalFromProvider, false);
+			const expectedCost = { ...cost, total: cost.input + cost.output + cost.cacheRead + cost.cacheWrite };
+			// 宿主计费的乘除顺序可能随 SDK 版本变化，允许浮点舍入误差。
+			for (const key of ["input", "output", "cacheRead", "cacheWrite", "total"] as const) {
+				const actual = actualCost[key];
+				const expected = expectedCost[key];
+				assert.ok(Math.abs(actual - expected) <= expected * Number.EPSILON * 4, `${key}: ${actual} ≈ ${expected}`);
+			}
 			const request = requests[1]!;
 			assert.equal(request.body.model, luna.id, "即使注册了 Sol/Astra/Grok，也优先选 Luna");
 			assert.equal((request.body.reasoning as Record<string, unknown>).effort, "medium");

@@ -66,7 +66,7 @@ test("Pi SDK classifier：源码加载、原生认证/解析、codemode、过滤
 	try {
 		const { createAgentSession, createCodemodeExtension, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, VERSION } =
 			await import("@earendil-works/pi-coding-agent");
-		assert.ok(["1.2.0", "1.4.0", "1.5.2"].includes(VERSION), `未验证的宿主 SDK 版本：${VERSION}`);
+		assert.ok(["1.7.0", "1.8.0"].includes(VERSION), `未验证的宿主 SDK 版本：${VERSION}`);
 		const configure = (extra = {}) => writeFileSync(join(sandbox.agentDir, "settings.json"),
 			JSON.stringify({ tsgw: { baseUrl: TEST_ROOT, ...extra } }));
 		configure();
@@ -87,7 +87,7 @@ test("Pi SDK classifier：源码加载、原生认证/解析、codemode、过滤
 				assert.equal(body.tools, undefined, "分类请求不混入聊天搜索工具");
 				assert.equal(body.reasoning, undefined);
 				if (mode === "error") return Response.json({ error: { message: "synthetic internal response" } }, { status: 500 });
-				return Response.json({ model: body.model, answers: wireAnswers, usage: { input_tokens: 417, output_tokens: 68 } });
+				return Response.json({ id: "classification-fixture", model: body.model, answers: wireAnswers, usage: { input_tokens: 417, output_tokens: 68 } });
 			}
 			if (request.url === `${TEST_ROOT}/v1/responses` && script !== undefined) {
 				const body = await request.json() as { tools: { name?: string; type?: string }[] };
@@ -153,6 +153,7 @@ test("Pi SDK classifier：源码加载、原生认证/解析、codemode、过滤
 				const result = await runtime.classify(classifier(id), context);
 				assert.equal(requests.length, count + 1);
 				assert.equal(result.stopReason, "stop");
+				assert.equal(result.responseId, "classification-fixture");
 				assert.deepEqual(result.answers, { ...wireAnswers, urgent: { type: "bool", probability: 0.85 } });
 				assert.equal(result.usage?.input, 417);
 				assert.equal(result.usage?.output, 68, "不丢弃上游实际报告的输出 tokens");
@@ -166,7 +167,7 @@ test("Pi SDK classifier：源码加载、原生认证/解析、codemode、过滤
 			script = `const list=await models.getAvailableOfType("classifier","tsgw");\n` +
 				`const m=await models.getModelOfType("classifier","tsgw","jev-preview");\n` +
 				`const r=await models.classify(m,${JSON.stringify(context)});\n` +
-				`text({ids:list.map(m=>m.id),stopReason:r.stopReason,answers:r.answers});`;
+				`text({ids:list.map(m=>m.id),stopReason:r.stopReason,responseId:r.responseId,answers:r.answers});`;
 			const before = requests.length;
 			await activeSession.prompt("运行隔离分类回归脚本");
 			assert.equal(requests.length, before + 1);
@@ -175,6 +176,7 @@ test("Pi SDK classifier：源码加载、原生认证/解析、codemode、过滤
 			assert.equal(result.isError, false);
 			const output = result.content.filter(block => block.type === "text").map(block => block.text).join("\n");
 			assert.match(output, /jev-preview/);
+			assert.match(output, /classification-fixture/);
 			assert.match(output, /billing/);
 		});
 		await t.test("500 不自动重试；刷新失败保持 classifier，再刷新可撤下", async () => {

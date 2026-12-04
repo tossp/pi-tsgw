@@ -124,5 +124,9 @@ export function parseUsage(raw: unknown, model: ImageModel<ImageApi>): Usage | u
 	};
 	cost.total = cost.input + cost.output + cost.cacheRead + cost.cacheWrite;
 	if (Object.values(cost).some(value => !Number.isFinite(value) || value < 0)) return;
-	return { input, output, cacheRead, cacheWrite, totalTokens: total, cost };
+	const outputDetails = usage.output_tokens_details;
+	const imageOutput = record(outputDetails) ? outputDetails.image_tokens : undefined;
+	const result: Usage = { input, output, cacheRead, cacheWrite, totalTokens: total, cost };
+	if (count(imageOutput) && imageOutput <= output) result.imageOutput = imageOutput;
+	return result;
 }

@@ -55,7 +55,7 @@ test("目录别名按当前包作用域解析，不让编译后测试静默加�
 
 // 在独立 Node 进程中运行：环境与网络防护有意作用于整个进程。
 // 不使用 FakePi、模拟 SDK 方法、个人凭据或真实服务器；只使用合成 runtime key。
-test("Pi 1.2 SDK：源码加载、目录刷新、命令、请求钩子、记忆规则与重载", { timeout: 60_000 }, async () => {
+test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规则与重载", { timeout: 60_000 }, async () => {
 	const entry = sourceEntry();
 	const originalEnv = { ...process.env };
 	const originalCwd = process.cwd();

@@ -2,7 +2,7 @@
 name: tsgw-delegate-model-selection
 description: 将任务委派给子代理，或协调多个子代理并行工作时使用。
 license: MIT
-compatibility: 自动选型需要 Pi 1.2+ 及参数兼容的 Agent 工具。
+compatibility: 自动选型需要 Pi 1.7.0+ 及参数兼容的 Agent 工具。
 ---
 
 # 子代理派遣

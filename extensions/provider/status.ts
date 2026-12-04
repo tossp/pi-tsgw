@@ -54,28 +54,33 @@ export function catalogLabel(
 	return `🟢 ${suffix}`;
 }
 
+interface CatalogDiagnosticsOptions {
+	credentialConfigured: boolean;
+	rootConfigured: boolean;
+	traceEnabled: boolean;
+}
+
 /** 纯展示：只接受配置是否存在，不读取配置，也不接收密钥或地址。 */
-export function catalogDiagnostics(
-	state: CatalogStatus,
-	options: {
-		credentialConfigured: boolean;
-		rootConfigured: boolean;
-		traceEnabled: boolean;
-	},
-	now = Date.now(),
-): string {
+export function catalogDiagnosticRows(state: CatalogStatus, options: CatalogDiagnosticsOptions, now = Date.now()):
+	Array<{ label: string; value: string }> {
 	const time = fetchedAt(state);
 	return [
-		`目录数量：${state.count}`,
-		`目录来源：${SOURCE_LABELS[state.source]}`,
-		`目录加载：${state.loading ? "进行中" : "未进行"}`,
-		`真实获取时间：${time === undefined ? "未知" : new Date(time).toISOString()}`,
+		{ label: "目录数量", value: String(state.count) },
+		{ label: "目录来源", value: SOURCE_LABELS[state.source] },
+		{ label: "目录加载", value: state.loading ? "进行中" : "未进行" },
+		{ label: "真实获取时间", value: time === undefined ? "未知" : new Date(time).toISOString() },
+		{ label: "缓存状态", value: freshness(state, now) },
+		{ label: "错误", value: state.error || "无" },
+		{ label: "配置凭据", value: options.credentialConfigured ? "存在" : "不存在" },
+		{ label: "网关地址", value: options.rootConfigured ? "已设置" : "未设置" },
+		{ label: "追踪开关", value: options.traceEnabled ? "开" : "关" },
+	];
+}
+
+export function catalogDiagnostics(state: CatalogStatus, options: CatalogDiagnosticsOptions, now = Date.now()): string {
+	return [
+		...catalogDiagnosticRows(state, options, now).map(({ label, value }) => `${label}：${value}`),
 		"（保留网关实际获取时间，不是本轮缓存读取时间）",
-		`缓存状态：${freshness(state, now)}`,
-		`错误：${state.error || "无"}`,
-		`配置凭据：${options.credentialConfigured ? "存在" : "不存在"}`,
-		`网关地址：${options.rootConfigured ? "已设置" : "未设置"}`,
-		`追踪开关：${options.traceEnabled ? "开" : "关"}`,
 		"仅表示目录状态，不代表模型推理健康；不展示密钥或 URL。",
 	].join("\n");
 }

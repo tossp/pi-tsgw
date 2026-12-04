@@ -31,7 +31,7 @@ function cardReading(card: MagpieCard): Reading {
 	};
 }
 
-function windowRemaining(window: MagpieWindow): number | undefined {
+export function windowRemaining(window: MagpieWindow): number | undefined {
 	if (window.unlimited) return Infinity;
 	// 没有总量的钱包 used/remaining 不是百分比。
 	if (window.balance !== undefined && !(window.limit !== undefined && window.limit > 0)) return;

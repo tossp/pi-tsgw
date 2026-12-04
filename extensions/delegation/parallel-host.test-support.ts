@@ -351,7 +351,7 @@ export function createLaneHarness(options: LaneHarnessOptions): LaneHarness {
 	const respondHunyuan = async (signal: AbortSignal | null | undefined): Promise<Response> => {
 		if (hunyuanMode === "hang") {
 			state.hunyuanAborted = await abortNotice(signal, HUNYUAN_WINDOW_MS + 10_000);
-			return Response.json({ error: { message: `synthetic cancelled ${HUNYUAN_ID}` } }, { status: 499 });
+			throw signal?.reason ?? new Error("混元请求未收到预期的取消信号");
 		}
 		if (hunyuanMode === "error") return track(errorResponse(HUNYUAN_ID));
 		if (hunyuanMode === "invalid") return track(answer("invalid", HUNYUAN_ID));
@@ -364,7 +364,7 @@ export function createLaneHarness(options: LaneHarnessOptions): LaneHarness {
 		const mode = fallbackModes[lane];
 		if (mode === "hang") {
 			state.fallbackAborted[lane] = await abortNotice(signal);
-			return Response.json({ error: { message: `synthetic cancelled ${lane}` } }, { status: 499 });
+			throw signal?.reason ?? new Error("后备请求未收到预期的取消信号");
 		}
 		if (mode === "after-errors") {
 			await errorsDrained;

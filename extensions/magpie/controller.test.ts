@@ -109,8 +109,11 @@ test("已识别 Magpie 时，其他 provider、非匹配根地址与无 UI 仍�
 
 test("手动查看只发 GET，同名多卡可分别展开，重读卡片绕过60秒缓存", async t => {
 	const f = await fixture(t);
+	deepStrictEqual(f.extension.cardsSnapshot(), {});
+	equal(f.calls.length, 0, "获取面板快照不发请求");
 	f.choices.push(0, 0, 1, 0, undefined);
 	await f.extension.handle(f.extension.choices()[1], f.ctx);
+	deepStrictEqual(f.extension.cardsSnapshot()?.data, [quota(), quota(40)]);
 	equal(f.calls.length, 1);
 	equal(f.calls[0].init.method, "GET");
 	const accounts = f.dialogs[2];

@@ -139,7 +139,7 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini 4 Hydrogen",
 			api: "google-generative-ai",
 			baseUrl: `${root}/v1beta`,
-			// Pi 的 Google 适配器只接受到 high；请求钩子将 xhigh 改写为原生 XHIGH。
+			// Gemini 4 的 xhigh 由请求钩子写入原生 XHIGH。
 			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "high", max: null },
 			reasoning: true,
 			input: ["text", "image"],

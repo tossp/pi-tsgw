@@ -2,7 +2,7 @@
 name: tsgw-model-test
 description: 测试聊天模型可用性，或模型异常后验证候选替代模型时使用。
 license: MIT
-compatibility: 需要可显式指定模型及思考档位的 Agent 工具；查询宿主模型目录另需 Pi 1.2+ 与 codemode。
+compatibility: 需要可显式指定模型及思考档位的 Agent 工具；查询宿主模型目录另需 Pi 1.7.0+ 与 codemode。
 ---
 
 # 聊天模型可用性测试
@@ -29,7 +29,7 @@ text(entries.map(model => ({
 
 这里只输出选择所需字段，不打印完整目录项中的端点或其他配置。目录表示宿主已登记且有可用认证，不证明端点或型号的真实调用成功；查询不到也不能据此断言远端模型不可用。
 
-`reasoning: false` 时使用 `off`；`thinkingLevelMap` 中的 `null` 表示不支持该档位。缺失项不能直接按“支持所有档位”处理：Pi 1.2 对普通档位采用宿主默认规则，`xhigh`、`max` 需要显式映射。不要凭同系列其他型号推断支持情况，也不要为验证一次可用性遍历所有档位。
+`reasoning: false` 时使用 `off`；`thinkingLevelMap` 中的 `null` 表示不支持该档位。缺失项不能直接按“支持所有档位”处理：Pi 对普通档位采用宿主默认规则，`xhigh`、`max` 需要显式映射。不要凭同系列其他型号推断支持情况，也不要为验证一次可用性遍历所有档位。
 
 ## 执行最小真实任务
 

@@ -2,7 +2,8 @@ import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@e
 import { normalizeRoot, PROVIDER_ID } from "#tsgw/models/catalog";
 import { gatewayModelCacheScope } from "#tsgw/models/gateway-catalog";
 import type { GatewayCatalogService } from "#tsgw/models/gateway-catalog-service";
-import { getMagpieService, type MagpieRequest, type MagpieService } from "./service.ts";
+import { getMagpieService, type MagpieRequest, type MagpieService, type MagpieSnapshot } from "./service.ts";
+import type { MagpieCard } from "./data.ts";
 import { chooseRefresh, showStatus, showCards, unchangedReadTimes } from "./ui.ts";
 import { quotaSummary } from "./summary.ts";
 
@@ -114,6 +115,10 @@ export function registerMagpie(pi: ExtensionAPI, options: {
 
 	return {
 		choices: () => options.gateway()?.isMagpie() ? [STATUS, CARDS, RELOAD, REFRESH] : [],
+		cardsSnapshot(): MagpieSnapshot<MagpieCard[]> | undefined {
+			if (!options.gateway()?.isMagpie()) return undefined;
+			return currentService()?.cards() ?? {};
+		},
 		label(): string | undefined {
 			const service = currentService();
 			if (!service) return;

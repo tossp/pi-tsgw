@@ -25,7 +25,7 @@ await withUi(async ({ pi, ctx, choices, statuses, updates, dialogs, notices, roo
 	equal(networkRefreshCalls(), 1, "只有手动刷新进入联网路径");
 	equal(requests, 1);
 	deepStrictEqual(notices.map(notice => notice.level), ["info"]);
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(2), source: "network", storedAt: Date.now(), loading: false }, true, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(2), source: "network", storedAt: Date.now(), loading: false }, true, true));
 	equal(updates.includes(catalogLabel({ count: 0, source: "cache", storedAt: Date.now(), loading: true }, true, true)), true);
 	choices.push(1, undefined);
 	await pi.invokeCommand("tsgw", ctx);
@@ -37,11 +37,11 @@ await withUi(async ({ pi, ctx, choices, statuses, updates, dialogs, notices, roo
 	equal(requests, 1); // 诊断仅在本地进行，绝不发起探测。
 	globalThis.fetch = async () => new Response("unavailable", { status: 503 });
 	await pi.invokeCommand("tsgw-refresh", ctx);
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(2), source: "network", storedAt: Date.now(), loading: false, error: "fixture-error" }, true, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(2), source: "network", storedAt: Date.now(), loading: false, error: "fixture-error" }, true, true));
 	equal(notices.at(-1)?.level, "error");
 	globalThis.fetch = async () => modelResponse(["glm-5.2"]);
 	await pi.invokeCommand("tsgw-refresh", ctx);
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(1), source: "network", storedAt: Date.now(), loading: false }, true, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(1), source: "network", storedAt: Date.now(), loading: false }, true, true));
 });
 
 
@@ -66,7 +66,7 @@ await withUi(async ({ pi, ctx, notices, statuses, key, refreshModels, refreshCal
 	deepStrictEqual(ctx.modelRegistry.getAvailable().map(model => model.id), beforeModels,
 		"离线命令保留原目录");
 	equal(readFileSync(cachePath, "utf8"), beforeCache, "离线命令不得改写缓存");
-	equal(statuses.get("command:/tsgw")?.startsWith("⏳"), false, "离线命令结束后清理 loading");
+	equal(statuses.get("command:/tsgw status")?.startsWith("⏳"), false, "离线命令结束后清理 loading");
 });
 
 
@@ -95,7 +95,7 @@ await withUi(async ({ pi, ctx, notices, statuses, key, refreshModels }) => {
 	match(notices.at(-1)?.text ?? "", /已刷新/);
 	equal(requests, 1, "即使宿主遗漏 force，已收到的内部意图仍要求真实联网");
 	deepStrictEqual(ctx.modelRegistry.getAvailable().map(model => model.id), beforeModels);
-	equal(statuses.get("command:/tsgw")?.startsWith("⏳"), false);
+	equal(statuses.get("command:/tsgw status")?.startsWith("⏳"), false);
 });
 
 
@@ -112,7 +112,7 @@ await withUi(async ({ pi, ctx, notices, statuses, dir }) => {
 	match(notices.at(-1)?.text ?? "", /已刷新/);
 	deepStrictEqual(ctx.modelRegistry.getAvailable().map(model => model.id).sort(),
 		sortedWithFixedImages("gpt-6-sol", "glm-5.2"), "命令必须以网络结果更新 registry，并保留固定图片");
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(2), source: "network",
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(2), source: "network",
 		storedAt: Date.now(), loading: false }, true, true));
 
 	equal(cachePath.startsWith(dir), true, "仅操作临时夹具路径");
@@ -137,7 +137,7 @@ for (const lifecycleEvent of ["session_start", "session_shutdown"] as const) {
 		const command = pi.invokeCommand("tsgw-refresh", ctx);
 		await requestStarted;
 		equal(requestSignal?.aborted, false);
-		equal(statuses.get("command:/tsgw")?.startsWith("⏳"), true, "强制请求期间显示 loading");
+		equal(statuses.get("command:/tsgw status")?.startsWith("⏳"), true, "强制请求期间显示 loading");
 
 		const callsBeforeLifecycle = refreshCalls();
 		const restoresBeforeLifecycle = restoreCalls();
@@ -150,21 +150,21 @@ for (const lifecycleEvent of ["session_start", "session_shutdown"] as const) {
 			pi.invoke("session_shutdown", {}, ctx);
 		}
 		equal(requestSignal?.aborted, true, `${lifecycleEvent} 必须中止旧命令请求`);
-		equal(statuses.get("command:/tsgw")?.startsWith("⏳"), false,
+		equal(statuses.get("command:/tsgw status")?.startsWith("⏳"), false,
 			`${lifecycleEvent} 必须清理旧请求的 loading`);
 		if (lifecycleEvent === "session_start") {
 			equal(refreshCalls(), callsBeforeLifecycle + 1, "替换会话只执行本地 restore");
 		}
 		const updatesAtLifecycle = updates.length;
 		const noticesAtLifecycle = notices.length;
-		const statusAtLifecycle = statuses.get("command:/tsgw");
+		const statusAtLifecycle = statuses.get("command:/tsgw status");
 		release(modelResponse(["glm-5.2"]));
 		await command;
 		await new Promise<void>(resolve => setTimeout(resolve, 10));
 		equal(readFileSync(cachePath, "utf8"), beforeCache, "旧请求迟到结果不得写盘");
 		deepStrictEqual(ctx.modelRegistry.getAvailable().map(model => model.id), beforeModels,
 			"旧请求迟到结果不得覆盖目录");
-		equal(statuses.get("command:/tsgw"), statusAtLifecycle, "旧请求迟到结果不得发布状态");
+		equal(statuses.get("command:/tsgw status"), statusAtLifecycle, "旧请求迟到结果不得发布状态");
 		equal(updates.length, updatesAtLifecycle, "旧请求不得追加状态更新");
 		equal(notices.length, noticesAtLifecycle, "旧命令不得追加刷新结果 Toast");
 	}, "live", "cache");
@@ -174,7 +174,7 @@ for (const lifecycleEvent of ["session_start", "session_shutdown"] as const) {
 await withUi(async ({ pi, ctx, statuses, setConfigured, refreshCalls, notices }) => {
 	setConfigured(false);
 	pi.invoke("agent_start", {}, ctx);
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: ctx.modelRegistry.getAvailable().length, source: "cache", storedAt: Date.now(), loading: false }, false, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: ctx.modelRegistry.getAvailable().length, source: "cache", storedAt: Date.now(), loading: false }, false, true));
 	const callsBeforeMissingAuth = refreshCalls();
 	await pi.invokeCommand("tsgw-refresh", ctx);
 	equal(refreshCalls(), callsBeforeMissingAuth, "缺凭据命令在宿主刷新前结束");
@@ -185,12 +185,12 @@ await withUi(async ({ pi, ctx, statuses, setConfigured, refreshCalls, notices })
 	await pi.invokeCommand("tsgw-refresh", ctx);
 	equal(notices.at(-1)?.text.includes("secret-test-key"), false);
 	equal(notices.at(-1)?.level, "error");
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: ctx.modelRegistry.getAvailable().length, source: "cache", storedAt: Date.now(), loading: false, error: "fixture-error" }, true, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: ctx.modelRegistry.getAvailable().length, source: "cache", storedAt: Date.now(), loading: false, error: "fixture-error" }, true, true));
 	ctx.modelRegistry.refresh = async () => ({ errors: new Map(), aborted: true });
 	await pi.invokeCommand("tsgw-refresh", ctx);
 	equal(notices.at(-1)?.level, "warning");
 	equal(notices.length, 3);
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: ctx.modelRegistry.getAvailable().length, source: "cache", storedAt: Date.now(), loading: false, error: "fixture-cancelled" }, true, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: ctx.modelRegistry.getAvailable().length, source: "cache", storedAt: Date.now(), loading: false, error: "fixture-cancelled" }, true, true));
 });
 
 
@@ -225,7 +225,7 @@ await withUi(async ({ pi, ctx, key, statuses, refreshModels }) => {
 	globalThis.fetch = async () => modelResponse();
 	await refreshModels({ allowNetwork: true, credential: { type: "api_key", key },
 		force: true, signal: new AbortController().signal });
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(2), source: "network", storedAt: Date.now(), loading: false }, true, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(2), source: "network", storedAt: Date.now(), loading: false }, true, true));
 	let resolveFetch!: (response: Response) => void;
 	globalThis.fetch = () => new Promise((resolve) => { resolveFetch = resolve; });
 	const pending = refreshModels({ allowNetwork: true, credential: { type: "api_key", key },
@@ -255,7 +255,7 @@ await withUi(async ({ refreshModels, key, statuses }) => {
 	await canceled;
 	resolvers[0](modelResponse(["glm-5.2"]));
 	await second;
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(1), source: "network", storedAt: Date.now(), loading: false }, true, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(1), source: "network", storedAt: Date.now(), loading: false }, true, true));
 });
 
 
@@ -275,7 +275,7 @@ for (const succeeds of [false, true]) {
 		if (succeeds) {
 			resolvers[0](modelResponse(["glm-5.2"]));
 			await Promise.all([command, newer]);
-			equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(1), source: "network", storedAt: Date.now(), loading: false }, true, true));
+			equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(1), source: "network", storedAt: Date.now(), loading: false }, true, true));
 			equal(notices.at(-1)?.level, "info");
 		} else {
 			const failed = rejects(newer, /目录获取失败/);
@@ -283,7 +283,7 @@ for (const succeeds of [false, true]) {
 			await Promise.all([command, failed]);
 			deepStrictEqual(ctx.modelRegistry.getAvailable().map(model => model.id), before);
 			equal(notices.at(-1)?.level, "error");
-			equal(statuses.get("command:/tsgw")?.startsWith("⏳"), false);
+			equal(statuses.get("command:/tsgw status")?.startsWith("⏳"), false);
 		}
 	});
 }
@@ -342,7 +342,7 @@ for (const stale of [false, true]) {
 			equal(calls, stale ? 1 : 0, "24 小时内缓存不联网；过期先尝试一次并保留旧缓存");
 			deepStrictEqual(ctx.modelRegistry.getAvailable().map(model => model.id).sort(),
 				sortedWithFixedImages("gpt-6-sol"), "缓存目录保留固定图片");
-			equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(1), source: "cache", storedAt,
+			equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(1), source: "cache", storedAt,
 				ttlMs: TTL, loading: false, error: stale ? "fixture-error" : undefined }, true, true));
 			const noticeCount = notices.length;
 			pi.invoke("session_start", { reason: "new" }, ctx);
@@ -368,7 +368,7 @@ await withUi(async ({ pi, ctx, statuses, notices }) => {
 	deepStrictEqual(ctx.modelRegistry.getAvailable().filter(model => model.type === "classifier")
 		.map(model => model.id), ["jev-latest", "jev-preview"]);
 	match(notices.at(-1)!.text, new RegExp(`${before} → ${catalogCount(3)}`));
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(3), source: "network", storedAt: Date.now(), loading: false }, true, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(3), source: "network", storedAt: Date.now(), loading: false }, true, true));
 	equal(ctx.modelRegistry.getAvailable().filter(model => model.id === "gpt-image-2.6-flare").length, 1,
 		"网关重复返回图片 ID 也不会重复登记固定图片");
 	ctx.model = { ...ctx.model, id: "glm-5.2", api: "openai-completions" };
@@ -378,7 +378,7 @@ await withUi(async ({ pi, ctx, statuses, notices }) => {
 	globalThis.fetch = async () => modelResponse(["jev-preview"]);
 	await pi.invokeCommand("tsgw-refresh", ctx);
 	match(notices.at(-1)!.text, new RegExp(`${catalogCount(3)} → ${catalogCount(1)}`));
-	equal(statuses.get("command:/tsgw"), catalogLabel({ count: catalogCount(1), source: "network", storedAt: Date.now(), loading: false }, true, true));
+	equal(statuses.get("command:/tsgw status"), catalogLabel({ count: catalogCount(1), source: "network", storedAt: Date.now(), loading: false }, true, true));
 	// 只余 classifier 时代理不可用；不能把分类器当聊天候选。
 	equal(statuses.has("command:/tsgw-search"), false);
 	equal(pi.activeTools.includes("tsgw_search"), false);

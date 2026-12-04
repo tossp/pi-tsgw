@@ -43,7 +43,7 @@ export const imageToolResultSchema = Type.Object({
 	files: Type.Array(Type.Object({ path: Type.String(), mimeType: Type.String(), width: Type.Integer(), height: Type.Integer() })),
 	usage_note: Type.Optional(Type.String()),
 	usage_reports: Type.Optional(Type.Array(Type.Object({ input: Type.Number(), output: Type.Number(),
-		cacheRead: Type.Number(), cacheWrite: Type.Number(), totalTokens: Type.Number() }))),
+		imageOutput: Type.Optional(Type.Number()), cacheRead: Type.Number(), cacheWrite: Type.Number(), totalTokens: Type.Number() }))),
 	error: Type.Optional(Type.Object({ code: Type.String(), message: Type.String() })),
 });
 

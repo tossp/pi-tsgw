@@ -3,11 +3,11 @@ import { test } from "node:test";
 import { supportsClassifierModels, supportsImageModels } from "./capabilities.ts";
 
 for (const [name, supports] of [["图片", supportsImageModels], ["分类", supportsClassifierModels]] as const) {
-	test(`${name}宿主基线：仅 Pi 1.2.0 及以上稳定版本启用`, () => {
-		for (const version of ["0.82.0", "1.0.0", "1.1.9", "1.2.0-beta", "1.2.0-rc.1", "unknown", "1.2", ""]) {
+	test(`${name}宿主基线：仅 Pi 1.7.0 及以上稳定版本启用`, () => {
+		for (const version of ["0.82.0", "1.2.0", "1.5.2", "1.6.1", "1.7.0-rc.1", "1.7.0-beta", "unknown", "1.5", ""]) {
 			assert.equal(supports(version), false, version);
 		}
-		for (const version of ["1.2.0", "1.3.0", "2.0.0", "1.2.0+test"]) {
+		for (const version of ["1.7.0", "1.8.0", "2.0.0", "1.7.0+test"]) {
 			assert.equal(supports(version), true, version);
 		}
 	});

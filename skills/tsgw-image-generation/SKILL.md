@@ -2,7 +2,7 @@
 name: tsgw-image-generation
 description: 生成、绘制或编辑图片时使用，包括参考图创作与蒙版编辑。
 license: MIT
-compatibility: 需要 Pi 1.2+、`codemode` 工具、pi-tsgw 图片工具及可用的 tsgw 图片模型。
+compatibility: 需要 Pi 1.7.0+、`codemode` 工具、pi-tsgw 图片工具及可用的 tsgw 图片模型。
 ---
 
 # 图片生成与编辑

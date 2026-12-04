@@ -51,7 +51,7 @@ function toolSse(name: string, args: unknown, sequence: number): Response {
 
 // 仅替代HTTP响应。宿主、工具schema、权限钩子、认证、调度及tool result均真实执行。
 // 这不是自然语言模型选择技能/工具的验收。
-test("Pi 1.2 图片工具：显式激活 deferred 工具后不经 codemode 也能生成、编辑、展示并记录用量", { timeout: 60_000 }, async t => {
+test("Pi SDK 图片工具：显式激活 deferred 工具后不经 codemode 也能生成、编辑、展示并记录用量", { timeout: 60_000 }, async t => {
 	const entry = sourceEntry();
 	const originalEnv = { ...process.env };
 	const originalCwd = process.cwd();
@@ -97,7 +97,8 @@ test("Pi 1.2 图片工具：显式激活 deferred 工具后不经 codemode 也�
 				const format = body.output_format ?? "png";
 				const data = format === "png" ? PNG : REAL_IMAGE_FIXTURES.find(fixture => fixture.format === format)!.data;
 				const size = format === "png" ? "1x1" : "3x2";
-				const usage = { input_tokens: 3, output_tokens: 4 * count, total_tokens: 3 + 4 * count };
+				const usage = { input_tokens: 3, output_tokens: 4 * count, total_tokens: 3 + 4 * count,
+					output_tokens_details: { image_tokens: 3 * count, text_tokens: count } };
 				if (body.stream === true) {
 					const prefix = url.pathname.endsWith("/edits") ? "image_edit" : "image_generation";
 					const events = [
@@ -233,6 +234,7 @@ test("Pi 1.2 图片工具：显式激活 deferred 工具后不经 codemode 也�
 			assert.equal(result.content.filter(block => block.type === "image").length, 2);
 			assert.equal(result.usage?.input, 3);
 			assert.equal(result.usage?.output, 8);
+			assert.equal(result.usage?.imageOutput, 6);
 			assert.equal(result.usage?.totalTokens, 11);
 		});
 
@@ -282,6 +284,7 @@ test("Pi 1.2 图片工具：显式激活 deferred 工具后不经 codemode 也�
 			assert.match(info.usage_note ?? "", /未.*会话总量/);
 			assert.equal(info.usage_reports?.length, 2);
 			assert.deepEqual(info.usage_reports?.map(report => report.totalTokens), [11, 11]);
+			assert.deepEqual(info.usage_reports?.map(report => report.imageOutput), [6, 6]);
 			assert.equal(info.files.length, 2);
 		});
 

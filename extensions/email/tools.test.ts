@@ -103,13 +103,13 @@ test("错误配置不影响注册且无启动提示，调用返回安全错误�
 		assert.ok(!JSON.stringify(result).includes("sensitive-broken-input"));
 		writeConfig(dir, rawConfig);
 		const old = harness();
-		await registerEmail(old.pi, { agentDir: dir, version: "0.82.0" });
+		await registerEmail(old.pi, { agentDir: dir, version: "1.6.1" });
 		assert.equal(old.tools.size, 0);
 		await old.emit("session_start");
-		assert.match(old.warnings[0]!, /Pi 1\.2/);
+		assert.match(old.warnings[0]!, /Pi 1\.7\.0/);
 	} finally { await invalid.emit("session_shutdown"); rmSync(dir, { recursive: true, force: true }); }
-	for (const version of ["0.82.0", "1.1.9", "1.2.0-rc.1", "invalid"]) assert.equal(supportsEmailTools(version), false);
-	for (const version of ["1.2.0", "1.3.0", "2.0.0", "1.2.0+fixture"]) assert.equal(supportsEmailTools(version), true);
+	for (const version of ["0.82.0", "1.6.1", "1.7.0-rc.1", "invalid"]) assert.equal(supportsEmailTools(version), false);
+	for (const version of ["1.7.0", "1.8.0", "2.0.0", "1.7.0+fixture"]) assert.equal(supportsEmailTools(version), true);
 });
 
 test("缺组与空组可补齐后原工具重试，不要求重新注册", async t => {

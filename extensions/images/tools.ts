@@ -48,7 +48,7 @@ export function registerImageTools(pi: ExtensionAPI): void {
 					caller.throwIfAborted();
 					const registry = ctx.modelRegistry;
 					if (typeof registry.getModelOfType !== "function" || typeof registry.generateImages !== "function")
-						throw new ImageToolFileError("unsupported-host", "图片工具需要支持 modelRegistry.getModelOfType/generateImages 的 Pi 1.2 或更新宿主。");
+						throw new ImageToolFileError("unsupported-host", "图片工具需要宿主提供 modelRegistry.getModelOfType 和 generateImages。");
 					const registered = registry.getModelOfType("image", "tsgw", prepared.model);
 					const base = registered ?? (prepared.model === DEFAULT_IMAGE_MODEL ? undefined :
 						registry.getModelOfType("image", "tsgw", DEFAULT_IMAGE_MODEL));
@@ -89,11 +89,14 @@ export function registerImageTools(pi: ExtensionAPI): void {
 						if (error.files.length) details.files = error.files;
 					} else {
 						// 不转发供应商异常、输入 URL、base64 或文件系统原始异常。
-						details.error = caller.aborted
-							? { code: "aborted", message: details.requestStatus === "not-started" ? "图片工具已取消，尚未调用上游。" : "图片调用已取消，结果未知；请勿自动重试。" }
-							: details.phase === "validate" || details.phase === "input"
-								? { code: "invalid-parameters", message: "图片工具参数无效；请检查字段白名单、数值范围、图片来源与参数组合。未调用上游。" }
-								: { code: "request-unknown", message: "图片调用异常，结果未知；未自动重试，请检查宿主与网关。" };
+						if (caller.aborted) {
+							const message = details.requestStatus === "not-started" ? "图片工具已取消，尚未调用上游。" : "图片调用已取消，结果未知；请勿自动重试。";
+							details.error = { code: "aborted", message };
+						} else if (details.phase === "validate" || details.phase === "input") {
+							details.error = { code: "invalid-parameters", message: "图片工具参数无效；请检查字段白名单、数值范围、图片来源与参数组合。未调用上游。" };
+						} else {
+							details.error = { code: "request-unknown", message: "图片调用异常，结果未知；未自动重试，请检查宿主与网关。" };
+						}
 					}
 				}
 				return {

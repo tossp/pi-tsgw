@@ -119,6 +119,7 @@ export class FakePi {
 	sendMessage: ExtensionAPI["sendMessage"] = () => {};
 	sendUserMessage: ExtensionAPI["sendUserMessage"] = () => {};
 	appendEntry: ExtensionAPI["appendEntry"] = () => {};
+	appendUsage = () => {};
 	setSessionName: ExtensionAPI["setSessionName"] = () => {};
 	getSessionName: ExtensionAPI["getSessionName"] = () => undefined;
 	setLabel: ExtensionAPI["setLabel"] = () => {};

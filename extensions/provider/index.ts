@@ -31,8 +31,10 @@ import { classify } from "#tsgw/models/adapter/classifiers/adapter";
 import {
 	catalogLabel,
 	catalogDiagnostics,
+	catalogDiagnosticRows,
 	type CatalogStatus,
 } from "./status.ts";
+import { createStatusPanel, STATUS_PANEL_COMMAND, statusPanelSnapshot } from "./status-panel.ts";
 import type { ThinkingLevel } from "#tsgw/models/_tools";
 import type { TsgwSettings } from "./config.ts";
 
@@ -132,6 +134,10 @@ export async function registerTsgwProvider(
 	catalog = directory.status();
 	const magpie = registerMagpie(pi, { root, gateway: directory.gateway,
 		onChange: () => publishStatus?.() });
+	const statusPanel = createStatusPanel(pi, () => statusPanelSnapshot(
+		catalogDiagnosticRows(catalog, { credentialConfigured, rootConfigured, traceEnabled }),
+		magpie.cardsSnapshot(),
+	));
 	const coordinator = createCatalogCoordinator({
 		begin: () => directory.beginRefresh(),
 		inspect: () => ({ networkAttempted: directory.networkAttempted(),
@@ -174,9 +180,10 @@ export async function registerTsgwProvider(
 		const ui = ctx.ui;
 		notify = message => ui.notify(message, "error");
 		publishStatus = () => {
-			ui.setStatus("command:/tsgw", [
+			ui.setStatus(`command:${STATUS_PANEL_COMMAND}`, [
 				catalogLabel(catalog, credentialConfigured, rootConfigured), magpie.label(),
 			].filter(Boolean).join(" · "));
+			statusPanel.update();
 		};
 		publishStatus();
 	};
@@ -230,10 +237,10 @@ export async function registerTsgwProvider(
 			} else if (result?.errors?.has(PROVIDER_ID)) {
 				recordFailure("刷新失败，保留原目录；请检查凭据、网关与网络");
 				ctx.ui.notify(catalogFailureMessage(catalog.source !== "empty"), "error");
-			} else if (!result.networkSucceeded) {
-				ctx.ui.notify("TSGW 未完成联网刷新：宿主禁止联网或未执行刷新；保留现有目录。", "warning");
-			} else {
+			} else if (result.networkSucceeded) {
 				ctx.ui.notify(`TSGW 模型已刷新（${before} → ${after}）。`, "info");
+			} else {
+				ctx.ui.notify("TSGW 未完成联网刷新：宿主禁止联网或未执行刷新；保留现有目录。", "warning");
 			}
 		} catch {
 			if (lifecycle !== lifecycleRevision) return;
@@ -246,11 +253,15 @@ export async function registerTsgwProvider(
 		handler: async (_args, ctx) => refreshCatalog(ctx),
 	});
 	pi.registerCommand("tsgw", {
-		description: "TSGW 模型目录、Magpie 状态与额度",
-		handler: async (_args, ctx) => {
+		description: "TSGW 模型目录、Magpie 状态与额度（status 打开只读面板）",
+		handler: async (args, ctx) => {
 			if (!ctx.hasUI) return;
 			const lifecycle = lifecycleRevision;
 			bindStatus(ctx);
+			if (args.trim() === "status" && ctx.mode === "tui") {
+				await statusPanel.open(ctx);
+				return;
+			}
 			const choice = await ctx.ui.select("TSGW", ["刷新模型目录", "查看状态与诊断", ...magpie.choices()]);
 			if (lifecycle !== lifecycleRevision) return;
 			if (choice === "刷新模型目录") await refreshCatalog(ctx);
