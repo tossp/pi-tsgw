@@ -13,7 +13,9 @@ const lite = models.find(model => model.id === ids[0])!;
 const high = models.find(model => model.id === ids[1])!;
 const flash = models.find(model => model.id === ids[2])!;
 const hydrogen = models.find(model => model.id === "gemini-4-hydrogen")!;
-for (const model of [lite, high, flash, hydrogen]) {
+const neon = models.find(model => model.id === "gemini-4-neon")!;
+const carbon = models.find(model => model.id === "gemini-4-carbon")!;
+for (const model of [lite, high, flash, hydrogen, neon, carbon]) {
 	equal(model.reasoning, true);
 	equal(model.contextWindow, 1048576);
 	equal(model.maxTokens, 65536);
@@ -31,8 +33,15 @@ equal(flash.api, "google-generative-ai");
 equal(flash.baseUrl, `${root}/v1beta`);
 deepStrictEqual(flash.thinkingLevelMap, high.thinkingLevelMap);
 deepStrictEqual(flash.cost, high.cost);
+for (const model of [neon, carbon]) {
+	equal(model.api, "google-generative-ai");
+	equal(model.baseUrl, `${root}/v1beta`);
+}
+equal(neon.thinkingLevelMap?.xhigh, "high");
+equal(carbon.thinkingLevelMap?.xhigh, null);
+equal(carbon.thinkingLevelMap?.max, null);
 // 网关只列裸 ID 时能登记；保留的旧别名仍受目录交集约束。
-for (const { id } of [flash, hydrogen]) {
+for (const { id } of [flash, hydrogen, neon, carbon]) {
 	deepStrictEqual(effectiveModelsForGateway(root, undefined, new Set([id]), false, false).map(model => model.id), [id]);
 }
 deepStrictEqual(models.map(model => model.id).sort(), Object.keys(geminiThinking).sort());
@@ -86,12 +95,13 @@ const runtime = await ModelRuntime.create({ modelsPath: null, refreshOnCreate: f
 	credentials: { read: async id => id === "tsgw" ? { type: "api_key" as const, key: "fixture-key" } : undefined,
 		list: async () => [], modify: async () => undefined, delete: async () => {} },
 });
-runtime.registerProvider("tsgw", { models: [lite, high, flash, hydrogen] });
+const probeModels = [lite, high, flash, hydrogen, neon, carbon];
+runtime.registerProvider("tsgw", { models: probeModels });
 const originalFetch = globalThis.fetch;
 try {
-	for (const config of [lite, high, flash, hydrogen]) {
-		const reasoning: "xhigh" | "low" = config === hydrogen ? "xhigh" : "low";
-		const toolRoundTrip = config === flash || config === hydrogen;
+	for (const config of probeModels) {
+		const reasoning: "xhigh" | "high" | "low" = config === hydrogen || config === neon ? "xhigh" : config === carbon ? "high" : "low";
+		const toolRoundTrip = config !== lite && config !== high;
 		let requests = 0;
 		globalThis.fetch = async (input, init) => {
 			requests++;
@@ -100,7 +110,7 @@ try {
 			if (config.api === "google-generative-ai") {
 				equal(new URL(request.url).pathname, `${new URL(config.baseUrl!).pathname}/models/${config.id}:streamGenerateContent`);
 				equal(request.headers.get("x-goog-api-key"), "fixture-key");
-				const thinkingLevel = config === hydrogen ? "XHIGH" : "LOW";
+				const thinkingLevel = reasoning.toUpperCase();
 				deepStrictEqual(body.generationConfig.thinkingConfig, { includeThoughts: true, thinkingLevel });
 				if (toolRoundTrip) {
 					const calls = body.contents.flatMap((content: any) => content.parts).filter((part: any) => part.functionCall);

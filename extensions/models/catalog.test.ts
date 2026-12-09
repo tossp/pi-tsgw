@@ -36,12 +36,13 @@ function testCatalogConcatenation(): void {
 		"openai-completions": "/v1", "openai-responses": "/v1",
 		"google-generative-ai": "/gemini", "anthropic-messages": "",
 	};
+	const rootGeminiRoutes = new Set(["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]);
 	for (const model of models) {
 		equal(Object.hasOwn(endpoints, model.api!), true, `未知协议：${model.api}`);
-		const endpoint = ["gemini-3.8-flash", "gemini-4-hydrogen"].includes(model.id) ? "/v1beta"
+		const endpoint = rootGeminiRoutes.has(model.id) ? "/v1beta"
 			: model.id === "gemini-3.8-flash-high" ? "/gemini/v1beta"
 			: endpoints[model.api as keyof typeof endpoints];
-		equal(model.baseUrl, `${ROOT}${endpoint}`);
+		equal(model.baseUrl, `${ROOT}${endpoint}`, model.id);
 	}
 }
 

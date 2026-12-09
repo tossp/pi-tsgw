@@ -149,6 +149,35 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			contextWindow: 1048576,
 			maxTokens: 65536,
 		},
+		{
+			id: "gemini-4-neon",
+			name: "Gemini 4 Neon",
+			api: "google-generative-ai",
+			baseUrl: `${root}/v1beta`,
+			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "high", max: null },
+			reasoning: true,
+			input: ["text", "image"],
+			// 2026-12-09 核对官方标准层价格（仅隐式缓存）和常规流式上限。
+			// https://ai.google.dev/gemini-api/docs/models/gemini-4-neon
+			cost: { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 65536,
+		},
+		{
+			id: "gemini-4-carbon",
+			name: "Gemini 4 Carbon",
+			api: "google-generative-ai",
+			baseUrl: `${root}/v1beta`,
+			// Carbon 的原生最高档是 HIGH，与 Neon、Hydrogen 不同。
+			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: null, max: null },
+			reasoning: true,
+			input: ["text", "image"],
+			// 2026-12-09 核对官方标准层价格（仅隐式缓存）和常规流式上限。
+			// https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon
+			cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 65536,
+		},
 	];
 }
 
@@ -205,4 +234,6 @@ export const geminiThinking: Record<string, ThinkingApplier> = {
 	"gemini-3.8-flash": (w, c) => applyGemini38Flash(w, c.thinkingLevel),
 	"gemini-3.8-flash-high": (w, c) => applyGemini38Flash(w, c.thinkingLevel),
 	"gemini-4-hydrogen": (w, c) => applyGeminiPro(w, c.thinkingLevel, "XHIGH"),
+	"gemini-4-neon": (w, c) => applyGeminiPro(w, c.thinkingLevel, "XHIGH"),
+	"gemini-4-carbon": (w, c) => applyGeminiPro(w, c.thinkingLevel),
 };
