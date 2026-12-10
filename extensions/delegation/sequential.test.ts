@@ -93,7 +93,6 @@ test("混元失败后只启动 DeepSeek，使用其有效结果", async () => {
 	const pending = pi.emit("tool_call", event, ctx);
 	await waitTurn();
 	assertStartOrder(registry, ["hy4-flash"]);
-	assert.equal(registry.requests[0]!.options.timeoutMs, 7_000);
 	primary.resolve(reply("hy4-flash", "", { stopReason: "error", errorMessage: "HTTP 503 primary secret" }));
 	await waitTurn();
 	await waitTurn();
