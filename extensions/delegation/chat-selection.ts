@@ -48,7 +48,7 @@ export async function selectWithChat(
 		onPayload: payload => {
 			if (!isPlainObject(payload)) return payload;
 			const writer = new PayloadWriter(payload);
-			channel.preparePayload(writer, model, candidates);
+			channel.preparePayload(writer, candidates);
 			return writer.result();
 		},
 	}).result();

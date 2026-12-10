@@ -25,12 +25,9 @@ export interface ModelReference {
 // https://aihot.news/leaderboard.md · https://aihot.news/leaderboard/rules
 // 分数取各来源的代表配置。价格为参考价，单位是美元／百万 tokens。
 export const DELEGATION_MODEL_REFERENCES: Readonly<Partial<Record<string, ModelReference>>> = {
-	// MiniMax 的国内参考价取自 vendors/minimax.ts。
-	"MiniMax-M3.1-Flash": { prices: ["0.1475", "0.59"], scores: [59.8, 60.5, 64.1, 53.0, 59.7] },
 	"gpt-6-luna": { prices: ["0.10", "0.50"], scores: [59.0, 58.9, 60.7, 55.9, 55.6] },
 	// 混元国内参考价取自 vendors/hunyuan.ts。
 	"hy4-flash": { prices: ["0.07375", "0.295"] },
-	"glm-5.3-flash": { prices: ["0.118", "0.413"], scores: [58.7, 56.5, 63.3, 54.1, 60.2] },
 	"gpt-6.1-terra": { prices: ["1.00", "5.00"], scores: [70.3, 73.2, 64.1, 66.5, 69.1] },
 	"gpt-6.2-sol": { prices: ["2.00", "10.00"], scores: [73.3, 74.9, 70.1, 76.9] },
 	// 官方 deepseek-flash 已指向 V4.1 Flash 1017：https://api-docs.deepseek.com/updates/#deepseek-v41-flash-1017-update
@@ -44,12 +41,6 @@ export const DELEGATION_MODEL_REFERENCES: Readonly<Partial<Record<string, ModelR
 // 任务定位沿用同系列分工，不据此推断网关表现或跨厂商排名。
 // 仅登记候选知识与档位；排列顺序不代表能力、推荐或派遣优先级。
 export const DELEGATION_KNOWLEDGE: readonly CandidateKnowledge[] = [
-	{
-		id: "MiniMax-M3.1-Flash", level: "high",
-		suitability: "轻量执行，步骤明确的小任务",
-		effort: "high 对应 output_config.effort=high",
-		note: "适用范围为轻量、短程执行。",
-	},
 	{
 		id: "gpt-6-luna", level: "high",
 		suitability: "范围明确的提取、分类、结构化摘要与局部修改",
@@ -86,12 +77,6 @@ export const DELEGATION_KNOWLEDGE: readonly CandidateKnowledge[] = [
 		suitability: "费用敏感、范围明确且结果可验证的工程子任务，需要较深推理",
 		effort: "聚焦任务的低成本深档",
 		note: "适用于范围明确的聚焦任务；开放式排障与跨模块架构判断选择具备相应能力的候选，档位按各型号含义评估。",
-	},
-	{
-		id: "glm-5.3-flash", level: "max",
-		suitability: "范围明确、费用敏感的通用工程",
-		effort: "低成本，深思考档",
-		note: "工程候选，限已登记的 max 档。",
 	},
 	{
 		// GPT 6.1 Terra：https://developers.openai.com/api/docs/models/gpt-6.1-terra

@@ -10,12 +10,12 @@ import {
 	type AnyRecord, type FixtureState,
 } from "./host.test-support.ts";
 import {
-	CHAT_TOKENS, GLM_ID, HUNYUAN_ID, MAIN_MODEL_ID, assertHunyuanLane, chatCompletionMessage,
+	CHAT_TOKENS, HUNYUAN_ID, MAIN_MODEL_ID, assertHunyuanLane, chatCompletionMessage,
 	chatCompletionSse, laneCost, laneModel, type ChatQuestions,
 } from "./parallel-host.test-support.ts";
 
 const DEEPSEEK_ID = "deepseek-flash";
-const BASE_CATALOG = [MAIN_MODEL_ID, HUNYUAN_ID, "jev-latest", "jev-preview", DEEPSEEK_ID, GLM_ID,
+const BASE_CATALOG = [MAIN_MODEL_ID, HUNYUAN_ID, "jev-latest", "jev-preview", DEEPSEEK_ID, "glm-5.3-flash",
 	"glm-5.4", "gpt-6-astra", "gpt-6.2-astra", "gpt-6.2-sol"];
 const FIXTURE_TOOLS = ["Agent", "probe_nested", "get_subagent_result", "steer_subagent"];
 
@@ -96,12 +96,6 @@ test("Pi SDK delegation：混元选型、阻止与结果增强", { timeout: 90_0
 				assert.equal(body.model, DEEPSEEK_ID, "除主模型与 DeepSeek 后备外不应有其它 Responses 请求");
 				return Response.json({ error: { message: "synthetic fallback failure" } }, { status: 500 });
 			}
-			if (url.origin === TEST_ROOT && url.pathname === "/v1/messages") {
-				const body = await request.clone().json() as AnyRecord;
-				fallbackRequests.push({ model: String(body.model), path: url.pathname });
-				assert.equal(body.model, GLM_ID, "Anthropic Messages 只允许 GLM 后备");
-				return Response.json({ error: { message: "synthetic fallback failure" } }, { status: 500 });
-			}
 			if (url.origin === TEST_ROOT && url.pathname === "/v1/systemone") {
 				systemoneRequests.push(await request.clone().json() as AnyRecord);
 				throw new Error("委派选型不应再请求原生分类通道");
@@ -150,7 +144,7 @@ test("Pi SDK delegation：混元选型、阻止与结果增强", { timeout: 90_0
 			await session!.prompt("执行一次待选型的 Agent 任务");
 			assert.equal(fixture.delegationGuidancePresent, true, "主会话应有简短派遣用法分区");
 			assert.equal(hunyuanRequests.length, hunyuanBefore + 1, "只允许一次混元选型请求");
-			assert.equal(fallbackRequests.length, 0, "混元成功时两条后备都不发起");
+			assert.equal(fallbackRequests.length, 0, "混元成功时不启动后备");
 			assert.equal(systemoneRequests.length, 0, "委派选型不再调用原生分类");
 			const body = hunyuanRequests.at(-1)!.body;
 			const material = chatCompletionMessage(body);
@@ -254,8 +248,8 @@ test("Pi SDK delegation：混元选型、阻止与结果增强", { timeout: 90_0
 				classificationMode = "select";
 			}
 			assert.equal(hunyuanRequests.length, hunyuanBefore + 1);
-			assert.deepEqual(fallbackRequests.map(request => request.model).sort(), [DEEPSEEK_ID, GLM_ID].sort(),
-				"混元非法结果必须转入两条后备");
+			assert.deepEqual(fallbackRequests.map(request => request.model), [DEEPSEEK_ID],
+				"混元非法结果只请求 DeepSeek 后备");
 			assert.equal(fixture.agentCalls.length, callsBefore);
 			const result = lastAgentResult(session!);
 			assert.equal(result?.isError, true);
@@ -265,7 +259,7 @@ test("Pi SDK delegation：混元选型、阻止与结果增强", { timeout: 90_0
 			assert.equal(decision.status, "blocked");
 			assert.equal(decision.failureKind, "selection_failed");
 			assert.equal(decision.selectionSource, undefined);
-			assert.equal((decision.selectionErrors as AnyRecord[]).length, 3, "混元非法与两条后备失败都进入安全摘要");
+			assert.equal((decision.selectionErrors as AnyRecord[]).length, 2, "混元非法与 DeepSeek 失败都进入安全摘要");
 			const persisted = session!.sessionManager.getBranch().find(entry => entry.type === "message" &&
 				entry.message.role === "toolResult" && entry.message.toolCallId === result!.toolCallId);
 			assert.ok(persisted && persisted.type === "message" && persisted.message.role === "toolResult");

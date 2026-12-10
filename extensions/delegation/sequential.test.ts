@@ -3,7 +3,6 @@ import test from "node:test";
 import type { Api, AssistantMessage, Context, Model, SimpleStreamOptions, Usage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext, ToolCallEvent } from "@earendil-works/pi-coding-agent";
 import { deepseekModels } from "#tsgw/models/vendors/deepseek";
-import { glmModels } from "#tsgw/models/vendors/glm";
 import { hunyuanModels } from "#tsgw/models/vendors/hunyuan";
 import { registerDelegation } from "./index.ts";
 
@@ -11,11 +10,11 @@ type Handler = (event: any, ctx: any) => any;
 type AnyRecord = Record<string, any>;
 const USAGE: Usage = { input: 10, output: 2, cacheRead: 1, cacheWrite: 0, totalTokens: 13,
 	cost: { input: 0.01, output: 0.02, cacheRead: 0.001, cacheWrite: 0, total: 0.031 } };
-const IDS = ["hy4-flash", "deepseek-flash", "glm-5.3-flash"] as const;
+const IDS = ["hy4-flash", "deepseek-flash"] as const;
 type SelectionId = (typeof IDS)[number];
 function model(id: SelectionId): Model<Api> {
 	const source = id === "hy4-flash" ? hunyuanModels("https://models.example.test/v1") :
-		id === "deepseek-flash" ? deepseekModels("https://models.example.test/v1") : glmModels("https://models.example.test/v1");
+		deepseekModels("https://models.example.test/v1");
 	return { ...source.find(item => item.id === id)!, provider: "tsgw" } as Model<Api>;
 }
 function deferred<T>() {
@@ -33,7 +32,7 @@ function selectedText(context: Context, preferredModel = "hy4-flash"): string {
 	return JSON.stringify({ kind: "implement", selection: key });
 }
 function reply(id: string, text: string, overrides: Partial<AssistantMessage> = {}): AssistantMessage {
-	return { role: "assistant", api: id === "hy4-flash" ? "openai-completions" : id === "glm-5.3-flash" ? "anthropic-messages" : "openai-responses",
+	return { role: "assistant", api: id === "hy4-flash" ? "openai-completions" : "openai-responses",
 		provider: "tsgw", model: id, content: [{ type: "text", text }], stopReason: "stop", usage: USAGE, timestamp: 0, ...overrides };
 }
 class Registry {
@@ -69,7 +68,7 @@ function assertStartOrder(registry: Registry, ids: string[]) {
 	assert.deepEqual(registry.requests.map(request => request.model.id), ids);
 }
 
-test("混元首路成功后不启动 DeepSeek 或 GLM；请求一次且使用 Chat Completions 约束", async () => {
+test("混元首路成功后不启动 DeepSeek；请求一次且使用 Chat Completions 约束", async () => {
 	const { pi, registry, ctx, event } = await harness();
 	assert.equal(await pi.emit("tool_call", event, ctx), undefined);
 	assert.equal((event.input as AnyRecord).model, "tsgw/hy4-flash:high");
@@ -85,14 +84,12 @@ test("混元首路成功后不启动 DeepSeek 或 GLM；请求一次且使用 Ch
 	await pi.emit("session_shutdown", { type: "session_shutdown" });
 });
 
-test("混元失败后 DeepSeek 与 GLM 并发；首个有效结果生效并取消败路", async () => {
+test("混元失败后只启动 DeepSeek，使用其有效结果", async () => {
 	const { pi, registry, ctx, event } = await harness();
 	const primary = deferred<AssistantMessage>();
 	const deepseek = deferred<AssistantMessage>();
-	const glm = deferred<AssistantMessage>();
 	registry.implementations.set("hy4-flash", () => primary.promise);
 	registry.implementations.set("deepseek-flash", () => deepseek.promise);
-	registry.implementations.set("glm-5.3-flash", () => glm.promise);
 	const pending = pi.emit("tool_call", event, ctx);
 	await waitTurn();
 	assertStartOrder(registry, ["hy4-flash"]);
@@ -102,40 +99,26 @@ test("混元失败后 DeepSeek 与 GLM 并发；首个有效结果生效并取�
 	await waitTurn();
 	assertStartOrder(registry, [...IDS]);
 	const deepOptions = registry.requests[1]!.options;
-	const glmOptions = registry.requests[2]!.options;
 	assert.equal(deepOptions.maxRetries, 0);
-	assert.equal(glmOptions.maxRetries, 0);
 	assert.ok(deepOptions.timeoutMs! > 0 && deepOptions.timeoutMs! <= 15_000);
 	assert.equal(deepOptions.reasoning, "low");
 	const deepBody = deepOptions.onPayload!({ model: "deepseek-flash", messages: [] }, registry.requests[1]!.model) as AnyRecord;
 	assert.equal(deepBody.text.format.type, "json_schema");
 	assert.equal(deepBody.text.format.strict, true);
 	assert.deepEqual(Object.keys(deepBody.text.format.schema.properties).sort(), ["kind", "selection"]);
-	assert.equal(glmOptions.reasoning, "low");
-	const glmBody = glmOptions.onPayload!({ model: "glm-5.3-flash", messages: [] }, registry.requests[2]!.model) as AnyRecord;
-	assert.deepEqual(glmBody.thinking, { type: "adaptive" });
-	assert.equal(glmBody.output_config.effort, "low");
-	assert.equal(glmBody.response_format, undefined);
-	assert.equal(glmBody.text, undefined);
 	deepseek.resolve(reply("deepseek-flash", selectedText(registry.requests[1]!.context, "deepseek-flash")));
 	assert.equal(await pending, undefined);
 	assert.equal((event.input as AnyRecord).model, "tsgw/deepseek-flash:max");
-	assert.equal(registry.requests[2]!.options.signal?.aborted, true);
-	glm.resolve(reply("glm-5.3-flash", selectedText(registry.requests[2]!.context)));
 	await waitTurn();
 	await pi.emit("session_shutdown", { type: "session_shutdown" });
 });
 
-test("混元缺席时直接并发启动两个后备；DeepSeek 胜出后不等待 GLM", async () => {
+test("混元缺席时直接启动 DeepSeek", async () => {
 	const { pi, registry, ctx, event } = await harness();
 	registry.models = registry.models.filter(item => item.id !== "hy4-flash");
-	const glm = deferred<AssistantMessage>();
-	registry.implementations.set("glm-5.3-flash", () => glm.promise);
 	assert.equal(await pi.emit("tool_call", event, ctx), undefined);
-	assertStartOrder(registry, ["deepseek-flash", "glm-5.3-flash"]);
+	assertStartOrder(registry, ["deepseek-flash"]);
 	assert.equal((event.input as AnyRecord).model, "tsgw/deepseek-flash:max");
-	assert.equal(registry.requests[1]!.options.signal?.aborted, true);
-	glm.resolve(reply("glm-5.3-flash", "{}"));
 	await pi.emit("session_shutdown", { type: "session_shutdown" });
 });
 
@@ -150,10 +133,8 @@ test("真实触发 7 秒 AbortSignal 后切换；混元忽略 signal 的迟到�
 		const { pi, registry, ctx, event } = await harness();
 		const primary = deferred<AssistantMessage>();
 		const deepseek = deferred<AssistantMessage>();
-		const glm = deferred<AssistantMessage>();
 		registry.implementations.set("hy4-flash", () => primary.promise);
 		registry.implementations.set("deepseek-flash", () => deepseek.promise);
-		registry.implementations.set("glm-5.3-flash", () => glm.promise);
 		const pending = pi.emit("tool_call", event, ctx);
 		await waitTurn();
 		assertStartOrder(registry, ["hy4-flash"]);
@@ -168,7 +149,6 @@ test("真实触发 7 秒 AbortSignal 后切换；混元忽略 signal 的迟到�
 		assert.equal(await pending, undefined);
 		assert.equal((event.input as AnyRecord).model, "tsgw/deepseek-flash:max");
 		primary.resolve(reply("hy4-flash", selectedText(registry.requests[0]!.context, "hy4-flash")));
-		glm.resolve(reply("glm-5.3-flash", selectedText(registry.requests[2]!.context, "deepseek-flash")));
 		await waitTurn();
 		assert.equal((event.input as AnyRecord).model, "tsgw/deepseek-flash:max");
 		await pi.emit("session_shutdown", { type: "session_shutdown" });
@@ -195,11 +175,10 @@ test("整体取消时不启动后备；忽略 signal 的迟到混元成功不可
 	await pi.emit("session_shutdown", { type: "session_shutdown" });
 });
 
-test("两路后备均失败时安全汇总已发起通道错误且不写入 model", async () => {
+test("混元与后备均失败时安全汇总错误且不写入 model", async () => {
 	const { pi, registry, ctx, event } = await harness();
 	registry.implementations.set("hy4-flash", async () => reply("hy4-flash", "", { stopReason: "error", errorMessage: "HTTP 500 primary-secret" }));
 	registry.implementations.set("deepseek-flash", async () => reply("deepseek-flash", "", { stopReason: "error", errorMessage: "HTTP 429 secondary-secret" }));
-	registry.implementations.set("glm-5.3-flash", async () => reply("glm-5.3-flash", "", { stopReason: "error", errorMessage: "HTTP 503 glm-secret" }));
 	assert.equal((await pi.emit("tool_call", event, ctx)).block, true);
 	assertStartOrder(registry, [...IDS]);
 	assert.equal((event.input as AnyRecord).model, undefined);
@@ -207,8 +186,7 @@ test("两路后备均失败时安全汇总已发起通道错误且不写入 mode
 	const serialized = JSON.stringify(final);
 	assert.match(serialized, /HTTP 500/);
 	assert.match(serialized, /HTTP 429/);
-	assert.match(serialized, /HTTP 503/);
-	assert.doesNotMatch(serialized, /primary-secret|secondary-secret|glm-secret/);
+	assert.doesNotMatch(serialized, /primary-secret|secondary-secret/);
 	await pi.emit("session_shutdown", { type: "session_shutdown" });
 });
 

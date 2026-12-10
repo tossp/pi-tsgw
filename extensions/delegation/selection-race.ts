@@ -42,7 +42,7 @@ export async function selectInStages(
 	candidates: readonly DelegationCandidate[],
 	options: SelectionOptions,
 ): Promise<{ winner: SelectionWinner } | { failure: SelectionFailure }> {
-	const { primary, primaryTimeoutMs, backups } = SELECTION_CHANNELS;
+	const { primary, primaryTimeoutMs, backup } = SELECTION_CHANNELS;
 	const failures: SelectionFailure[] = [];
 	const chat = async (channel: SelectionChannel, signal: AbortSignal, deadlineMs: number) => {
 		let source: SelectionSource | undefined;
@@ -63,7 +63,7 @@ export async function selectInStages(
 			else if (channel === primary && !options.signal.aborted)
 				failure = { failureKind: "timeout", reason: `首选通道请求超时（${primaryTimeoutMs / 1000} 秒上限）。` };
 		}
-		// 只记录真实发起的失败。整体取消和后备胜出后的取消不计入错误。
+		// 只记录实际发起的失败，整体取消不计入错误。
 		if (source && failure) {
 			failures.push(failure);
 			options.onError({ source, ...failure });
@@ -77,21 +77,9 @@ export async function selectInStages(
 	options.signal.throwIfAborted();
 	if (winner) return { winner };
 
-	const finished = new AbortController();
-	const signal = AbortSignal.any([options.signal, finished.signal]);
-	try {
-		const winner = await Promise.any(backups.map(async channel => {
-			const selected = await chat(channel, signal, options.deadlineMs);
-			if (!selected) throw new Error("后备通道未提供有效选型。");
-			return selected;
-		}));
-		options.signal.throwIfAborted();
-		return { winner };
-	} catch {
-		options.signal.throwIfAborted();
-		if (failures.length > 1) return { failure: { reason: "所有选型通道均未返回有效结果。", failureKind: "selection_failed" } };
-		return { failure: failures[0] ?? { reason: "没有可用的 TSGW 聊天选型通道。", failureKind: "unavailable" } };
-	} finally {
-		finished.abort();
-	}
+	const fallback = await chat(backup, options.signal, options.deadlineMs);
+	options.signal.throwIfAborted();
+	if (fallback) return { winner: fallback };
+	if (failures.length > 1) return { failure: { reason: "所有选型通道均未返回有效结果。", failureKind: "selection_failed" } };
+	return { failure: failures[0] ?? { reason: "没有可用的 TSGW 聊天选型通道。", failureKind: "unavailable" } };
 }
