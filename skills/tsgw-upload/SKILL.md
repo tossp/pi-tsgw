@@ -6,7 +6,7 @@ license: MIT
 
 # 本地文件上传
 
-通过 codemode 按需发现 `tsgw_upload` 命名空间：先用 `describeNamespace("tsgw_upload")` 查看能力，再用 `describeTool("tsgw_upload_local_file")` 读取当前参数与结果说明，随后调用 `tools.tsgw_upload_local_file(...)`。不预加载或复制整套 schema。
+通过 codemode 按需发现 `tsgw_upload`。Pi 1.9.0 起，在脚本中用 `await api("tsgw_upload_local_file")` 查看参数和结果说明，再调用 `tools.tsgw_upload_local_file(...)`。旧宿主使用 `describeTool("tsgw_upload_local_file")`。
 
 ## 调用前
 

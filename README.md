@@ -36,7 +36,7 @@ pi install npm:pi-tsgw
 
 ## 工具入口
 
-图片、上传、代理搜索、邮件及 DAV 工具均为 `deferred` 注册，通过 codemode 按需发现和调用，不默认声明完整工具 schema。使用 `describeNamespace("tsgw_images")`、`describeNamespace("tsgw_upload")`、`describeNamespace("tsgw_search")` 、`describeNamespace("tsgw_email")` 或 `describeNamespace("tsgw_dav")` 查看对应能力。用法见[图片技能](skills/tsgw-image-generation/SKILL.md)、[上传技能](skills/tsgw-upload/SKILL.md)、[搜索技能](skills/tsgw-search/SKILL.md)、[邮件技能](skills/tsgw-email/SKILL.md)及[DAV 技能](skills/tsgw-dav/SKILL.md)。
+图片、上传、代理搜索、邮件及 DAV 工具均为 `deferred` 注册，通过 codemode 按需发现和调用，不默认声明完整工具 schema。Pi 1.9.0 起，可在 codemode 脚本中用 `return await api("tsgw_dav")` 查看命名空间，或用 `return await api("tsgw_dav_accounts")` 查看具体工具。旧宿主分别使用 `describeNamespace()` 和 `describeTool()`。用法见[图片技能](skills/tsgw-image-generation/SKILL.md)、[上传技能](skills/tsgw-upload/SKILL.md)、[搜索技能](skills/tsgw-search/SKILL.md)、[邮件技能](skills/tsgw-email/SKILL.md)及[DAV 技能](skills/tsgw-dav/SKILL.md)。
 
 图片生成和编辑默认使用 `gpt-image-2`，可传 `model` 指定网关支持的图片模型 ID。图片调用复用宿主认证，失败不自动重试或换模型。
 
@@ -75,7 +75,7 @@ pi install npm:pi-tsgw
 
 发信未指定 SMTP 时默认使用 `smtp` 组按对象枚举顺序注册的首项，显式指定账户优先，失败不切换；文件中不再配置 `defaultSmtp`。旧 `tsgw-email.json` 不再读取，不会自动迁移或删除；迁移时保留原账户字段，并通过账户工具返回的 `defaultSmtp` 核对默认身份；纯数字 ID 按对象枚举规则排序，必要时显式指定 SMTP。首次配置可在提示后重试；已加载账户的修改通过 `/reload` 生效，不在启动时连接服务。密码仅在本地填写，不要贴进聊天。
 
-`implicit` 表示连接即 TLS；`starttls` 必须成功升级 TLS，均校验证书。SMTP 可选 `fromName` 和 `envelopeFrom`；未配置后者时信封发件人跟随最终 From。`allowSenderOverride: true` 允许自定义发件地址和名称；可配非空 `allowedFromDomains` 数组限定最终 From 的域（含默认地址），忽略大小写，兼容 Unicode／Punycode，子域须单列；省略则不额外限制域，不影响已有配置。该字段不限制独立的 `envelopeFrom`，也不验证 SPF／DKIM／DMARC 或保证投递成功。邮件工具统一 `tsgw_email_` 前缀，通过 codemode 的 `describeNamespace("tsgw_email")` 按需发现，不直接声明或内联到模型上下文。无后台同步、磁盘缓存、自动重发、出口切换或发送后存档；读取不自动标已读。附件仅允许当前工作目录或系统临时目录，不允许访问宿主配置目录，符号链接按真实路径校验。超出读取预算、原始头部不是合法 UTF-8，或 inline 文本附件会被库转换字符集／flowed 格式时，会明确报告，不把截断或改写内容当作完整原文。
+`implicit` 表示连接即 TLS；`starttls` 必须成功升级 TLS，均校验证书。SMTP 可选 `fromName` 和 `envelopeFrom`；未配置后者时信封发件人跟随最终 From。`allowSenderOverride: true` 允许自定义发件地址和名称；可配非空 `allowedFromDomains` 数组限定最终 From 的域（含默认地址），忽略大小写，兼容 Unicode／Punycode，子域须单列；省略则不额外限制域，不影响已有配置。该字段不限制独立的 `envelopeFrom`，也不验证 SPF／DKIM／DMARC 或保证投递成功。邮件工具统一使用 `tsgw_email_` 前缀，通过 codemode 的 `tsgw_email` 命名空间按需发现。无后台同步、磁盘缓存、自动重发、出口切换或发送后存档；读取不自动标已读。附件仅允许当前工作目录或系统临时目录，不允许访问宿主配置目录，符号链接按真实路径校验。超出读取预算、原始头部不是合法 UTF-8，或 inline 文本附件会被库转换字符集／flowed 格式时，会明确报告，不把截断或改写内容当作完整原文。
 
 ## 可选 DAV 配置
 

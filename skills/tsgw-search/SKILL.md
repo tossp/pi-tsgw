@@ -23,7 +23,7 @@ license: MIT
 ## 使用 `tsgw_search`
 
 - 当前使用 TSGW 模型且宿主目录中有支持联网的 GPT 代理候选时可用。
-- 在 codemode 中先用 `describeNamespace("tsgw_search")` 查看命名空间，再用 `describeTool("tsgw_search")` 读取参数说明，然后调用 `tools.tsgw_search(...)`。
+- Pi 1.9.0 起，在 codemode 脚本中用 `await api("tsgw_search")` 查看工具签名，再调用 `tools.tsgw_search(...)`。旧宿主使用 `describeTool("tsgw_search")`。
 - 每次调用单独选择 `mode`。默认 `live` 实时访问网页，适合近期信息或原文核验。对时效无要求时可选 `cached`，仅使用缓存。
 - 每次调用独立计费，且不会携带当前会话历史。合并密切相关的问题，并在查询中补全必要背景。检查错误、空回答和 `truncated` 状态，依据 `citations` 定位来源。
 

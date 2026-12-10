@@ -15,7 +15,7 @@ compatibility: 需要 Pi 1.7.0+、`codemode` 工具、pi-tsgw 图片工具及可
 
 日常调用可省略 `model`，无需先查目录。按任务选择质量、尺寸等参数。实际支持情况以网关调用结果为准，失败不自动换模型或重试。`prompt` 写清主体、构图、风格、尺寸意图，以及需要呈现或保留的文字与细节；编辑时区分“修改什么”和“保留什么”。
 
-图片工具以 `deferred` 注册：不直接声明给模型，也不列在 `codemode` 描述中，但脚本可以直接按上面的名字调用。需要核对字段或发现可用工具时，先用 `describeNamespace("tsgw_images")`、`searchTools("图片")` 或 `describeTool("tsgw_generate_image")` 查看，再调用。
+图片工具以 `deferred` 注册，不直接声明给模型。Pi 1.9.0 起，codemode 系统提示列出 `tsgw_images` 命名空间，具体工具按需发现。在脚本中用 `await api("tsgw_images")` 查看工具，或用 `await api("tsgw_generate_image")` 核对参数。旧宿主分别使用 `describeNamespace()` 和 `describeTool()`。
 
 ## 通过 `codemode` 工具调用
 
