@@ -178,7 +178,7 @@ const cacheCases = [
 	{ retention: "long", options: { ttl: "30m" }, key: "openai-cache-fixture" },
 	{ retention: "none", options: { mode: "explicit" }, key: undefined },
 ] as const;
-const cacheIds = ["gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol"];
+const cacheIds = ["gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra"];
 for (const cacheId of cacheIds) {
 	const cacheModel = runtime.getModel("tsgw", cacheId)!;
 	equal(cacheModel.promptCache, undefined, "显式缓存开关不得额外登记后台保温 TTL");
@@ -199,7 +199,7 @@ for (const cacheId of cacheIds) {
 equal(requests.length, levels.length + 2 + cacheIds.length * cacheCases.length);
 
 // 新型号复用真实宿主适配器，验证低档约束、目录交集及工具结果回传。
-for (const newId of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
+for (const newId of ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra"]) {
 	const newConfig = openaiModels(root).find(entry => entry.id === newId)!;
 	const newModel = runtime.getModel("tsgw", newId)!;
 	deepStrictEqual(getSupportedThinkingLevels(newModel), ["low", "medium", "high", "xhigh", "max"]);

@@ -10,7 +10,7 @@ export interface CandidateKnowledge {
 	readonly note: string;
 }
 
-export const DESIGN_REVIEW_TARGET = { id: "gpt-6.2-astra", level: "max" } as const;
+export const DESIGN_REVIEW_TARGET = { id: "gpt-6.3-astra", level: "max" } as const;
 
 type AihotDomainScores = readonly [
 	coding: number, research: number, professional: number, knowledge: number, blindPreference?: number,
@@ -32,12 +32,13 @@ export const DELEGATION_MODEL_REFERENCES: Readonly<Partial<Record<string, ModelR
 	"gpt-6.2-sol": { prices: ["2.00", "10.00"], scores: [73.3, 74.9, 70.1, 76.9] },
 	// 官方 deepseek-flash 已指向 V4.1 Flash 1017：https://api-docs.deepseek.com/updates/#deepseek-v41-flash-1017-update
 	"deepseek-flash": { prices: ["0.1475–0.295", "0.59–1.18"], scores: [64.3, 64.6, 69.3, 65.9, 66.8] },
-	"gpt-6.2-astra": { prices: ["8.00", "40.00"], scores: [74.6, 81.3, 73.2, 82.3] },
+	// Astra 单独核验于 2026-12-12：https://aihot.news/leaderboard/gpt-6-3-astra.md
+	"gpt-6.3-astra": { prices: ["8.00", "40.00"], scores: [84.5, 80.3, 73.8, 80.6] },
 };
 
 // GPT-6 定位与选型依据（2026-10-27）：https://developers.openai.com/api/docs/guides/model-selection
 // https://developers.openai.com/api/docs/guides/latest-model
-// GPT-6.2 Astra/Sol 接替同系列旧候选，档位与标准参考价依据 vendors/openai.ts 的登记。
+// GPT-6.3 Astra 与 GPT-6.2 Sol 接替各自同系列旧候选，档位与标准参考价依据 vendors/openai.ts 的登记。
 // 任务定位沿用同系列分工，不据此推断网关表现或跨厂商排名。
 // 仅登记候选知识与档位；排列顺序不代表能力、推荐或派遣优先级。
 export const DELEGATION_KNOWLEDGE: readonly CandidateKnowledge[] = [
@@ -113,13 +114,13 @@ export const DELEGATION_KNOWLEDGE: readonly CandidateKnowledge[] = [
 		note: "仅在高难任务确需更深推理时使用。",
 	},
 	{
-		id: "gpt-6.2-astra", level: "high",
+		id: "gpt-6.3-astra", level: "high",
 		suitability: "跨领域判断、较大不确定性或严格质量要求的工作，以及局部检查与定向复审",
 		effort: "高成本参考价的高思考档",
 		note: "此档用于上述任务；正式设计审阅默认使用 max。",
 	},
 	{
-		id: "gpt-6.2-astra", level: "xhigh",
+		id: "gpt-6.3-astra", level: "xhigh",
 		suitability: "多源证据冲突、跨领域复杂分析与严格交付，以及定向复审",
 		effort: "高成本参考价的深思考档",
 		note: "此档用于上述任务；正式设计审阅默认使用 max。",
@@ -131,7 +132,7 @@ export const DELEGATION_KNOWLEDGE: readonly CandidateKnowledge[] = [
 		note: "仅在极难任务确需最深推理时使用。",
 	},
 	{
-		id: "gpt-6.2-astra", level: "max",
+		id: "gpt-6.3-astra", level: "max",
 		suitability: "高不确定性、跨领域且确需最深推理的严格交付，以及正式架构方案或设计文档的独立审阅",
 		effort: "最高思考档、最高参考成本档",
 		note: "正式架构或设计文档独立审阅的指定档位。",

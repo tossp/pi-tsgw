@@ -17,7 +17,7 @@ import {
 } from "./parallel-host.test-support.ts";
 
 const BASE_CATALOG = [MAIN_MODEL_ID, HUNYUAN_ID, "jev-latest", "jev-preview", DEEPSEEK_ID, "glm-5.3-flash", "MiniMax-M3.1-Flash",
-	"glm-5.4", "gpt-6-astra", "gpt-6.2-astra", "gpt-6.2-sol"];
+	"glm-5.4", "gpt-6-astra", "gpt-6.3-astra", "gpt-6.2-sol"];
 const FIXTURE_TOOLS = ["Agent", "probe_nested", "get_subagent_result", "steer_subagent"];
 const HISTORY_MARKER = "主会话历史标记-DO-NOT-FORWARD";
 const HOST_PROMPT_MARKER = "Host-only private context；不得进入选型请求";
@@ -335,7 +335,7 @@ test("Pi SDK delegation：混元优先，失败或缺席后仅请求 DeepSeek", 
 		});
 
 		await t.test("会话限定候选：混元仍作为执行器，指导表只列 scope 内候选", async () => {
-			const target = runtime!.getModel("tsgw", "gpt-6.2-astra");
+			const target = runtime!.getModel("tsgw", "gpt-6.3-astra");
 			assert.ok(target);
 			const scopedModel = `tsgw/${target.id}:max`;
 			session!.setScopedModels([{ model: target, thinkingLevel: "max" as ModelThinkingLevel }]);

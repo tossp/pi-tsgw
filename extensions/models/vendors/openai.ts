@@ -5,6 +5,9 @@ import { type PayloadWriter, type ThinkingApplier } from "../_tools.ts";
 /**
  * OpenAI GPT 系列（Responses 协议）。
  * 官方文档：https://platform.openai.com/docs/models
+ * GPT-6.3 Astra：2026-12-12 核验（记忆系统 1195）。
+ * https://developers.openai.com/api/docs/models/gpt-6.3-astra
+ * 窗口、输出上限及标准价格与 6.2 Astra 相同。Pi 聊天输入仅登记文本和图像。
  * GPT-6.2 Astra / Sol：2026-11-17 核验（记忆系统 1167）。
  * https://developers.openai.com/api/docs/models/gpt-6.2-astra
  * https://developers.openai.com/api/docs/models/gpt-6.2-sol
@@ -26,13 +29,13 @@ import { type PayloadWriter, type ThinkingApplier } from "../_tools.ts";
  */
 export function openaiModels(root: string): ProviderModelConfig[] {
 	const v1 = `${root}/v1`;
-	// 七款 GPT Responses 沿用 Pi 官方的显式缓存和会话内推理档策略。
+	// GPT Responses 沿用 Pi 官方的显式缓存和会话内推理档策略。
 	// https://github.com/earendil-works/pi/blob/v1.6.0/packages/ai/catalog/providers/openai.ts#L135
 	const responsesCompat = { supportsExplicitPromptCacheMode: true, supportsMidConvoEffort: true };
 	return [
-		{
-			id: "gpt-6.2-astra",
-			name: "GPT 6.2 Astra",
+		...(["6.3", "6.2"] as const).map((version): ProviderModelConfig => ({
+			id: `gpt-${version}-astra`,
+			name: `GPT ${version} Astra`,
 			api: "openai-responses",
 			baseUrl: v1,
 			reasoning: true,
@@ -50,7 +53,7 @@ export function openaiModels(root: string): ProviderModelConfig[] {
 			contextWindow: 1050000,
 			maxTokens: 128000,
 			compat: responsesCompat,
-		},
+		})),
 		{
 			id: "gpt-6.2-sol",
 			name: "GPT 6.2 Sol",
@@ -191,6 +194,7 @@ function applyOpenAIResponses(writer: PayloadWriter): void {
 }
 
 export const openaiThinking = {
+	"gpt-6.3-astra": (w, _c) => applyOpenAIResponses(w),
 	"gpt-6.2-astra": (w, _c) => applyOpenAIResponses(w),
 	"gpt-6.2-sol": (w, _c) => applyOpenAIResponses(w),
 	"gpt-6-astra": (w, _c) => applyOpenAIResponses(w),

@@ -13,7 +13,7 @@ compatibility: 自动选型需要 Pi 1.7.0+ 及参数兼容的 Agent 工具。
 
 - 由主模型直接调用 `Agent`、`get_subagent_result`、`steer_subagent` 等宿主子代理工具，不放入 codemode。独立派遣可在同一回复中发起多个 `Agent` 调用。
 - 新建子代理：填写 `prompt`、`description`、适合的 `subagent_type` 和执行选项；自动选型时省略 `model`，插件补入模型与思考档位，原 `Agent` 随即执行。
-- 用户或项目指定模型、档位及固定审阅组合时，显式传入 `model`（`provider/modelId:level`）。正式架构／设计文档独立审阅默认 `tsgw/gpt-6.2-astra:max`；双审由主代理按本次要求分别显式安排两次独立复核。
+- 用户或项目指定模型、档位及固定审阅组合时，显式传入 `model`（`provider/modelId:level`）。正式架构／设计文档独立审阅默认 `tsgw/gpt-6.3-astra:max`；双审由主代理按本次要求分别显式安排两次独立复核。
 - 续接已有会话时传 `resume`，沿用原模型。用 `get_subagent_result` 查询结果，用 `steer_subagent` 补充指令。
 - 确认不再需要某项工作且当前宿主提供 `stop_subagent` 时，直接传 `{ agent_id }` 停止本会话发起的排队中或运行中子代理。Pi Web 自 0.22.0 提供此工具。停止会保留子会话，可用 `Agent` 的 `resume` 续接。若结果仅确认已请求停止，等最终结果再报告已停止。
 
