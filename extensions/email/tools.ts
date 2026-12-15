@@ -119,7 +119,7 @@ export function registerEmailTools(pi: ExtensionAPI, supplied?: EmailConfig, age
 			const path = await emailFilePath(p.path, ctx.cwd, true);
 			return withFileMutationQueue(path, () => reader.attachment({ ...p, path }, s));
 		}, false);
-	register("mark", schemas.mark, "批量设置已读／未读或星标；不开放任意标记、删除标记或搜索后隐式扩单。",
+	register("mark", schemas.mark, "批量设置已读／未读或星标，read 和 flagged 至少提供一项。不开放任意标记、删除标记或搜索后隐式扩单。",
 		(p, s) => { const r = getRuntime(); return mutateEmail("mark", p, config, r.sessions, r.cache, s); }, false);
 	register("move", schemas.move, "将明确邮件批量移动到已存在目录；要求原生 MOVE，不执行复制后清除的降级路径。",
 		(p, s) => { const r = getRuntime(); return mutateEmail("move", p, config, r.sessions, r.cache, s); }, false);
@@ -131,7 +131,7 @@ export function registerEmailTools(pi: ExtensionAPI, supplied?: EmailConfig, age
 		(p, s) => { const r = getRuntime(); return mutateEmail("junk", p, config, r.sessions, r.cache, s); }, false);
 	register("not_junk", schemas.not_junk, "将明确邮件移回 INBOX，不自动修改其他标记。",
 		(p, s) => { const r = getRuntime(); return mutateEmail("not_junk", p, config, r.sessions, r.cache, s); }, false);
-	register("send", schemas.send, "低频发送：未指定 SMTP 时使用 smtp 组首项；遵守该出口 allowSenderOverride 和 allowedFromDomains 限制，失败不切换。域名精确匹配，子域须单列，Unicode 与 Punycode 等价；该限制不代表已通过域认证。可引用原邮件线程，不猜收件人、不自动存档或重发。",
+	register("send", schemas.send, "低频发送，text 和 html 至少提供一项。未指定 SMTP 时使用 smtp 组首项；遵守该出口 allowSenderOverride 和 allowedFromDomains 限制，失败不切换。域名精确匹配，子域须单列，Unicode 与 Punycode 等价；该限制不代表已通过域认证。可引用原邮件线程，不猜收件人、不自动存档或重发。",
 		async (p, s, ctx) => {
 			const sender = getRuntime("smtp").sender;
 			if (p.replyToMessage) loadConfig("imap");

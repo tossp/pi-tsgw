@@ -91,11 +91,27 @@ test("真实 Pi：固定 deferred 注册、按需配置门控、codemode 调用�
 		await t.test("无文件仍可发现工具，调用返回配置指导且不创建配置或磁盘缓存", async () => {
 			assert.ok(emailTools().some(tool => tool.name === "tsgw_email_accounts"));
 			assert.equal(existsSync(join(sandbox.agentDir, "cache/tsgw-email")), false);
-			const output = await execute('const ns=await describeNamespace("tsgw_email"); const r=await tools.tsgw_email_accounts({}); text({namespace:ns.name,result:r});');
-			assert.match(output, /"namespace":"tsgw_email"/);
+			const output = await execute('text(await api("tsgw_email")); text(await tools.tsgw_email_accounts({}));');
+			assert.match(output, /tsgw_email_accounts/);
 			assert.match(output, /CONFIG_REQUIRED/);
 			assert.match(output, /tsgw\.json/);
 			assert.equal(existsSync(path), false);
+		});
+		await t.test("api 可发现发送与标记参数，宿主要求每组至少提供一项", async () => {
+			const output = await execute(`
+				text(await api("tsgw_email_send", "tsgw_email_mark"));
+				const send = { to: ["recipient@example.invalid"], subject: "fixture" };
+				const mark = { account: "aliases", mailbox: "INBOX", uidValidity: "1", uids: [1] };
+				const results = await Promise.allSettled([
+					...[{}, { text: "body" }, { html: "body" }, { text: "body", html: "body" }].map(fields => tools.tsgw_email_send({ ...send, ...fields })),
+					...[{}, { read: false }, { flagged: false }, { read: false, flagged: true }].map(fields => tools.tsgw_email_mark({ ...mark, ...fields })),
+				]);
+				text(results.map(r => r.status === "rejected" ? "rejected" : r.value.error?.code));
+			`);
+			assert.match(output, /tsgw_email_send.*subject:\s*string/s);
+			assert.match(output, /tsgw_email_mark.*flagged\?:\s*boolean/s);
+			const expected = ["rejected", "CONFIG_REQUIRED", "CONFIG_REQUIRED", "CONFIG_REQUIRED"];
+			assert.ok(output.includes(JSON.stringify([...expected, ...expected])), output);
 		});
 		await t.test("补齐有效配置无需重载，工具始终只供 codemode 发现，不内联 schema", async () => {
 			writeFileSync(path, JSON.stringify({
@@ -111,10 +127,12 @@ test("真实 Pi：固定 deferred 注册、按需配置门控、codemode 调用�
 				assert.equal(session.getActiveToolNames().includes(tool.name), false);
 			}
 			assert.equal(session.agent.state.tools.some(tool => tool.name.startsWith("tsgw_email_")), false);
-			const codemode = session.agent.state.tools.find(tool => tool.name === "codemode")!;
-			assert.ok(!codemode.description.includes("tsgw_email"));
-			assert.ok(!codemode.description.includes("uidValidity"), "命名空间不应把逐工具 schema 内联到上下文");
-			assert.ok(!codemode.description.includes("trashMailbox"));
+			const { systemPromptOptions } = await session.extensionRunner.emitBeforeAgentStart(
+				{ messageType: "user", prompt: "检查邮件工具发现" }, { cwd: sandbox.cwd },
+			);
+			const section = systemPromptOptions.sections.codemode;
+			assert.ok(section?.includes("tsgw_email"), "提示词应列出邮件命名空间");
+			assert.doesNotMatch(section, /tsgw_email_accounts|tsgw_email_send|trashMailbox/, "不内联具体工具与参数");
 		});
 		await t.test("真实 codemode 按需发现命名空间并取得结构化账户信息，凭据不进入输出", async () => {
 			const output = await execute('const ns=await describeNamespace("tsgw_email"); const r=await tools.tsgw_email_accounts({}); text({namespace:ns.name,count:ns.tools.length,result:r});');

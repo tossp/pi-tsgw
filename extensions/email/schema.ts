@@ -38,8 +38,9 @@ export const schemas = {
 	}, objectOptions),
 	headers: Type.Object({ ...refFields, uid, refresh }, objectOptions),
 	attachment: Type.Object({ ...refFields, uid, refresh, part: Type.String({ pattern: "^[1-9][0-9]*(?:\\.[1-9][0-9]*)*$" }), path: id }, objectOptions),
+	// Pi 的 api() 优先展示 anyOf 分支，只有 required 的分支会遮住整份参数定义。
 	mark: Type.Object({ ...batchFields, read: Type.Optional(Type.Boolean()), flagged: Type.Optional(Type.Boolean()) }, {
-		...objectOptions, anyOf: [{ required: ["read"] }, { required: ["flagged"] }],
+		...objectOptions, if: { required: ["read"] }, else: { required: ["flagged"] },
 	}),
 	move: Type.Object({ ...batchFields, targetMailbox: mailbox }, objectOptions),
 	trash: Type.Object({ ...batchFields, markRead: Type.Optional(Type.Boolean()) }, objectOptions),
@@ -55,7 +56,7 @@ export const schemas = {
 		attachments: Type.Optional(Type.Array(Type.Object({
 			path: id, filename: Type.Optional(Type.String(line)), contentType: Type.Optional(Type.String(line)),
 		}, objectOptions))),
-	}, { ...objectOptions, anyOf: [{ required: ["text"] }, { required: ["html"] }] }),
+	}, { ...objectOptions, if: { required: ["text"] }, else: { required: ["html"] } }),
 };
 
 export const emailOutputSchema = Type.Object({
