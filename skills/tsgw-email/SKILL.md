@@ -6,7 +6,7 @@ license: MIT
 
 # 邮件工具
 
-通过 codemode 按需发现和调用邮件工具。Pi 1.9.0 起，在脚本中用 `await api("tsgw_email")` 查看命名空间，或用 `await api("tsgw_email_send")` 查看发送工具的说明和参数。旧宿主分别使用 `describeNamespace()` 和 `describeTool()`。
+通过 codemode 按需发现和调用邮件工具。在脚本中用 `await api("tsgw_email")` 查看命名空间，或用 `await api("tsgw_email_send")` 查看发送工具的说明和参数。
 
 工具是否可发现不取决于配置有无。遇到 `CONFIG_REQUIRED` 或 `CONFIG_INVALID` 时，按工具结果指导用户在宿主用户目录的 `tsgw.json` 中配置 `imap`／`smtp` 组，不索取聊天中的密码、不自动读取或迁移旧凭据。两类可独立配置；发信未指定账户时使用 `smtp` 组首项，不自动换出口。
 

@@ -4,7 +4,7 @@
 
 ## 安装
 
-需要 Pi 1.7.0 或以上稳定版。
+需要 Pi 1.10.0 或以上稳定版。
 
 ```bash
 pi install npm:pi-tsgw
@@ -36,7 +36,7 @@ pi install npm:pi-tsgw
 
 ## 工具入口
 
-图片、上传、代理搜索、邮件及 DAV 工具均为 `deferred` 注册，通过 codemode 按需发现和调用，不默认声明完整工具 schema。Pi 1.9.0 起，可在 codemode 脚本中用 `return await api("tsgw_dav")` 查看命名空间，或用 `return await api("tsgw_dav_accounts")` 查看具体工具。旧宿主分别使用 `describeNamespace()` 和 `describeTool()`。用法见[图片技能](skills/tsgw-image-generation/SKILL.md)、[上传技能](skills/tsgw-upload/SKILL.md)、[搜索技能](skills/tsgw-search/SKILL.md)、[邮件技能](skills/tsgw-email/SKILL.md)及[DAV 技能](skills/tsgw-dav/SKILL.md)。
+图片、上传、代理搜索、邮件及 DAV 工具均为 `deferred` 注册，通过 codemode 按需发现和调用，不默认声明完整工具 schema。可在 codemode 脚本中用 `return await api("tsgw_dav")` 查看命名空间，或用 `return await api("tsgw_dav_accounts")` 查看具体工具。用法见[图片技能](skills/tsgw-image-generation/SKILL.md)、[上传技能](skills/tsgw-upload/SKILL.md)、[搜索技能](skills/tsgw-search/SKILL.md)、[邮件技能](skills/tsgw-email/SKILL.md)及[DAV 技能](skills/tsgw-dav/SKILL.md)。
 
 图片生成和编辑默认使用 `gpt-image-2`，可传 `model` 指定网关支持的图片模型 ID。图片调用复用宿主认证，失败不自动重试或换模型。
 

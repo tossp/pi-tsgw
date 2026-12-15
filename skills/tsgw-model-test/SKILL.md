@@ -2,7 +2,7 @@
 name: tsgw-model-test
 description: 测试聊天模型可用性，或模型异常后验证候选替代模型时使用。
 license: MIT
-compatibility: 需要可显式指定模型及思考档位的 Agent 工具；查询宿主模型目录另需 Pi 1.7.0+ 与 codemode。
+compatibility: 需要可显式指定模型及思考档位的 Agent 工具；查询宿主模型目录另需 Pi 1.10.0+ 与 codemode。
 ---
 
 # 聊天模型可用性测试

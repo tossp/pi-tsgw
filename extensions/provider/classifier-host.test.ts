@@ -64,9 +64,8 @@ test("Pi SDK classifier：源码加载、原生认证/解析、codemode、过滤
 	const sandbox = new HostSandbox();
 	let session: AgentSession | undefined;
 	try {
-		const { createAgentSession, createCodemodeExtension, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, VERSION } =
+		const { createAgentSession, createCodemodeExtension, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } =
 			await import("@earendil-works/pi-coding-agent");
-		assert.ok(["1.7.0", "1.8.0"].includes(VERSION), `未验证的宿主 SDK 版本：${VERSION}`);
 		const configure = (extra = {}) => writeFileSync(join(sandbox.agentDir, "settings.json"),
 			JSON.stringify({ tsgw: { baseUrl: TEST_ROOT, ...extra } }));
 		configure();

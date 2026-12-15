@@ -64,12 +64,13 @@ test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规�
 	let session: AgentSession | undefined;
 	try {
 		// 必须动态导入：SDK 必须在沙箱内初始化。
-		const { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } =
+		const { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, VERSION } =
 			await import("@earendil-works/pi-coding-agent");
 		writeFileSync(join(sandbox.agentDir, "settings.json"), JSON.stringify({
 			tsgw: { baseUrl: TEST_ROOT, tsSearch: "cached", mcpUrl: "https://obsolete-mcp.invalid/mcp" },
 		}));
 		const manifest = JSON.parse(readFileSync(join(dirname(entry), "package.json"), "utf8"));
+		assert.equal(VERSION, manifest.devDependencies["@earendil-works/pi-coding-agent"], "实际宿主 SDK 应与开发依赖一致");
 		assert.deepEqual(manifest.pi.extensions, ["./index.ts"], "包清单只登记根插件入口");
 		const settings = SettingsManager.inMemory({
 			packages: [{ source: dirname(entry), skills: [], prompts: [], themes: [] }], extensions: [],

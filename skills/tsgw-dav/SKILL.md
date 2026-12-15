@@ -12,7 +12,7 @@ license: MIT
 
 ## 工具入口
 
-- Pi 1.9.0 起，在 codemode 脚本中用 `await api("tsgw_dav")` 查看命名空间，或用 `await api("tsgw_dav_accounts")` 查看具体工具。旧宿主分别使用 `describeNamespace()` 和 `describeTool()`。
+- 在 codemode 脚本中用 `await api("tsgw_dav")` 查看命名空间，或用 `await api("tsgw_dav_accounts")` 查看具体工具。
 - `accounts` 只列账户 ID／已配置时区。`collections` 必须显式传 `account` 与 `kind`（`calendar` 或 `addressbook`），不默认取首个集合或合并账户。
 - 工具为 `accounts`、`collections`，以及 `event`、`todo`、`journal`、`contact` 各自的 `list/get/create/update/delete` 和 `contact_search`，均带 `tsgw_dav_` 前缀。只调用实际发现且已加载的工具；源码或 npm 发布不等于当前会话已经更新。
 - 遇到 `CONFIG_REQUIRED`／`CONFIG_INVALID`，指导在宿主用户目录 `tsgw.json` 的 `dav` 组按 ID 配置 `url`、`user`、`password` 与可选 `timeZone`，权限 0600；密码只在本地填写。`DAV_UNAVAILABLE` 指运行环境或可选依赖缺失，不表示账户不存在；不要自行安装或降级。

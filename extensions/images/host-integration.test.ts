@@ -71,9 +71,8 @@ test("Pi SDK 原生图片：真实 SDK 宿主、codemode、目录和取消", { t
 	process.env.TMPDIR = sandbox.root;
 	let session: AgentSession | undefined;
 	try {
-		const { createAgentSession, createCodemodeExtension, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, VERSION } =
+		const { createAgentSession, createCodemodeExtension, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } =
 			await import("@earendil-works/pi-coding-agent");
-		assert.ok(["1.7.0", "1.8.0"].includes(VERSION), `未验证的宿主 SDK 版本：${VERSION}`);
 		const configure = (extra: Record<string, unknown> = {}) => writeFileSync(join(sandbox.agentDir, "settings.json"),
 			JSON.stringify({ tsgw: { baseUrl: TEST_ROOT, traceHeaders: true, ...extra } }));
 		configure();

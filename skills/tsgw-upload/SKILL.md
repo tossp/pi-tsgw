@@ -6,7 +6,7 @@ license: MIT
 
 # 本地文件上传
 
-通过 codemode 按需发现 `tsgw_upload`。Pi 1.9.0 起，在脚本中用 `await api("tsgw_upload_local_file")` 查看参数和结果说明，再调用 `tools.tsgw_upload_local_file(...)`。旧宿主使用 `describeTool("tsgw_upload_local_file")`。
+通过 codemode 按需发现 `tsgw_upload`。在脚本中用 `await api("tsgw_upload_local_file")` 查看参数和结果说明，再调用 `tools.tsgw_upload_local_file(...)`。
 
 ## 调用前
 

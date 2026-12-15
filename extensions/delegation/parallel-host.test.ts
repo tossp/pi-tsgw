@@ -35,9 +35,8 @@ test("Pi SDK delegation：混元优先，失败或缺席后仅请求 DeepSeek", 
 	try {
 		const {
 			createAgentSession, DefaultResourceLoader, ModelRuntime: Runtime, SessionManager,
-			SettingsManager, VERSION,
+			SettingsManager,
 		} = await import("@earendil-works/pi-coding-agent");
-		assert.ok(["1.7.0", "1.8.0"].includes(VERSION), `未验证的宿主 SDK 版本：${VERSION}`);
 		writeFileSync(join(sandbox.agentDir, "settings.json"),
 			JSON.stringify({ tsgw: { baseUrl: TEST_ROOT } }));
 		const guardedFetch = globalThis.fetch;

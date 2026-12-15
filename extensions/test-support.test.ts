@@ -107,6 +107,8 @@ export class FakePi {
 	};
 	unregisterMcpServer: ExtensionAPI["unregisterMcpServer"] = () => {};
 	getMcpServers: ExtensionAPI["getMcpServers"] = () => [];
+	registerPendingNamespace: ExtensionAPI["registerPendingNamespace"] = () => {};
+	getPendingNamespaces: ExtensionAPI["getPendingNamespaces"] = () => [];
 	registerVirtualModel: ExtensionAPI["registerVirtualModel"] = () => {};
 	unregisterVirtualModel: ExtensionAPI["unregisterVirtualModel"] = () => {};
 	registerShortcut: ExtensionAPI["registerShortcut"] = () => {};
