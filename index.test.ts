@@ -70,7 +70,9 @@ test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规�
 			tsgw: { baseUrl: TEST_ROOT, tsSearch: "cached", mcpUrl: "https://obsolete-mcp.invalid/mcp" },
 		}));
 		const manifest = JSON.parse(readFileSync(join(dirname(entry), "package.json"), "utf8"));
-		assert.equal(VERSION, manifest.devDependencies["@earendil-works/pi-coding-agent"], "实际宿主 SDK 应与开发依赖一致");
+		const lock = JSON.parse(readFileSync(join(dirname(entry), "package-lock.json"), "utf8"));
+		assert.equal(VERSION, lock.packages["node_modules/@earendil-works/pi-coding-agent"].version,
+			"实际宿主 SDK 应与锁文件中的版本一致");
 		assert.deepEqual(manifest.pi.extensions, ["./index.ts"], "包清单只登记根插件入口");
 		const settings = SettingsManager.inMemory({
 			packages: [{ source: dirname(entry), skills: [], prompts: [], themes: [] }], extensions: [],
