@@ -52,10 +52,5 @@ export function applyModelOperations(
 	const applier = THINKING_STRATEGIES[context.modelId];
 	if (applier) applier(writer, context);
 	// 思维链改写后，再为支持内置查询的模型注入 web_search 工具。
-	return applyBuiltinSearchTool(
-		writer.result(),
-		context.modelId,
-		context.api,
-		context.tsSearchMode,
-	);
+	return applyBuiltinSearchTool(writer.result(), context.modelId, context.api);
 }

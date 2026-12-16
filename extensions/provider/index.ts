@@ -336,7 +336,6 @@ export async function registerTsgwProvider(
 			modelId: state.modelId,
 			api: state.api,
 			thinkingLevel: state.thinkingLevel,
-			tsSearchMode: "live" as const,
 		};
 		// 模型模块统一完成请求改写：厂商思维链策略 + 内置查询工具注入。
 		return applyModelOperations(event.payload, context);

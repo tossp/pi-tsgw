@@ -1,46 +1,35 @@
 import { deepStrictEqual, equal, strictEqual } from "node:assert";
 import { applyBuiltinSearchTool } from "./web-search.ts";
-import { isPlainObject, type Payload, type WebSearchMode } from "./_tools.ts";
+import { isPlainObject, type Payload } from "./_tools.ts";
 
 const OPENAI_RESPONSES = "openai-responses";
 
-function apply(
-	payload: unknown,
-	modelId: string,
-	mode: WebSearchMode,
-): Payload {
-	const result = applyBuiltinSearchTool(
-		payload,
-		modelId,
-		OPENAI_RESPONSES,
-		mode,
-	);
+function apply(payload: unknown, modelId: string): Payload {
+	const result = applyBuiltinSearchTool(payload, modelId, OPENAI_RESPONSES);
 	if (!isPlainObject(result)) throw new Error("结果应为普通对象");
 	return result;
 }
 
 function testBuiltinSearchInjection(): void {
 	const functionTool = { type: "function", name: "keep" };
-	for (const mode of ["cached", "live"] as const) {
-		const input = {
-			tools: [functionTool],
-			tool_choice: "auto",
-			include: ["reasoning.encrypted_content"],
-			store: false,
-		};
-		const result = apply(input, "gpt-6-astra", mode);
-		const tools = result.tools as unknown[];
-		equal(tools.length, 2);
-		strictEqual(tools[0], functionTool);
-		deepStrictEqual(tools[1], {
-			type: "web_search",
-			search_context_size: "medium",
-			external_web_access: mode === "live",
-		});
-		deepStrictEqual(result.tool_choice, "auto");
-		deepStrictEqual(result.include, ["reasoning.encrypted_content"]);
-		strictEqual(result.store, false);
-	}
+	const input = {
+		tools: [functionTool],
+		tool_choice: "auto",
+		include: ["reasoning.encrypted_content"],
+		store: false,
+	};
+	const result = apply(input, "gpt-6-astra");
+	const tools = result.tools as unknown[];
+	equal(tools.length, 2);
+	strictEqual(tools[0], functionTool);
+	deepStrictEqual(tools[1], {
+		type: "web_search",
+		search_context_size: "medium",
+		external_web_access: true,
+	});
+	deepStrictEqual(result.tool_choice, "auto");
+	deepStrictEqual(result.include, ["reasoning.encrypted_content"]);
+	strictEqual(result.store, false);
 
 	for (const type of [
 		"web_search",
@@ -48,60 +37,56 @@ function testBuiltinSearchInjection(): void {
 		"web_search_custom",
 	]) {
 		const existing = { type };
-		const result = apply({ tools: [existing] }, "gpt-6.1-sol", "live");
+		const result = apply({ tools: [existing] }, "gpt-6.1-sol");
 		strictEqual((result.tools as unknown[])[0], existing);
 		equal((result.tools as unknown[]).length, 1);
 	}
 
-	const undefinedTools = apply({}, "gpt-6-luna", "cached");
+	const undefinedTools = apply({}, "gpt-6-luna");
 	deepStrictEqual(undefinedTools.tools, [
 		{
 			type: "web_search",
 			search_context_size: "medium",
-			external_web_access: false,
+			external_web_access: true,
 		},
 	]);
-	const invalidTools = apply({ tools: null }, "gpt-6-sol", "live");
+	const invalidTools = apply({ tools: null }, "gpt-6-sol");
 	strictEqual(invalidTools.tools, null);
 }
 
 function testGpt6SearchInjection(): void {
 	for (const modelId of ["gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna"]) {
-		for (const mode of ["cached", "live"] as const) {
-			const input = Object.freeze({
-				tools: Object.freeze([functionTool]),
-				tool_choice: "auto",
-			});
-			const result = apply(input, modelId, mode);
-			deepStrictEqual(result.tools, [functionTool, {
-				type: "web_search",
-				search_context_size: "medium",
-				external_web_access: mode === "live",
-			}]);
-			strictEqual(result.tool_choice, "auto");
-			strictEqual(apply(result, modelId, mode), result);
-			deepStrictEqual(input.tools, [functionTool]);
-		}
+		const input = Object.freeze({
+			tools: Object.freeze([functionTool]),
+			tool_choice: "auto",
+		});
+		const result = apply(input, modelId);
+		deepStrictEqual(result.tools, [functionTool, {
+			type: "web_search",
+			search_context_size: "medium",
+			external_web_access: true,
+		}]);
+		strictEqual(result.tool_choice, "auto");
+		strictEqual(apply(result, modelId), result);
+		deepStrictEqual(input.tools, [functionTool]);
 	}
 }
 
 function testRemovedGptSearchNoOps(): void {
 	for (const modelId of ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.5"]) {
-		for (const mode of ["cached", "live"] as const) {
-			for (const input of [
-				Object.freeze({}),
-				Object.freeze({
-					tools: Object.freeze([functionTool]),
-					tool_choice: "auto",
-					include: Object.freeze(["reasoning.encrypted_content"]),
-				}),
-			]) {
-				strictEqual(
-					applyBuiltinSearchTool(input, modelId, OPENAI_RESPONSES, mode),
-					input,
-					`${modelId} 在 ${mode} 模式下不得注入内置搜索`,
-				);
-			}
+		for (const input of [
+			Object.freeze({}),
+			Object.freeze({
+				tools: Object.freeze([functionTool]),
+				tool_choice: "auto",
+				include: Object.freeze(["reasoning.encrypted_content"]),
+			}),
+		]) {
+			strictEqual(
+				applyBuiltinSearchTool(input, modelId, OPENAI_RESPONSES),
+				input,
+				`${modelId} 不得注入内置搜索`,
+			);
 		}
 	}
 }
@@ -114,7 +99,6 @@ function testNoOpsAndScope(): void {
 			nonSearch,
 			"gpt-5.6-k3",
 			OPENAI_RESPONSES,
-			"live",
 		),
 		nonSearch,
 	);
@@ -125,7 +109,6 @@ function testNoOpsAndScope(): void {
 			nonSearch,
 			"gpt-6-sol",
 			"openai-completions",
-			"live",
 		),
 		nonSearch,
 	);
@@ -134,7 +117,7 @@ function testNoOpsAndScope(): void {
 	const nonPlain = [null, [], new Date()] as const;
 	for (const payload of nonPlain)
 		strictEqual(
-			applyBuiltinSearchTool(payload, "gpt-6-sol", OPENAI_RESPONSES, "live"),
+			applyBuiltinSearchTool(payload, "gpt-6-sol", OPENAI_RESPONSES),
 			payload,
 		);
 }
@@ -142,11 +125,9 @@ function testNoOpsAndScope(): void {
 function testGrokSearchNoOps(): void {
 	for (const modelId of ["grok-4.5", "grok-4.7"]) {
 		for (const api of ["openai-completions", "openai-responses"]) {
-			for (const mode of ["cached", "live"] as const) {
-				for (const input of [{}, { search_parameters: { mode: "off" } }, { web_search_options: {} }]) {
-					Object.freeze(input);
-					strictEqual(applyBuiltinSearchTool(input, modelId, api, mode), input);
-				}
+			for (const input of [{}, { search_parameters: { mode: "off" } }, { web_search_options: {} }]) {
+				Object.freeze(input);
+				strictEqual(applyBuiltinSearchTool(input, modelId, api), input);
 			}
 		}
 	}

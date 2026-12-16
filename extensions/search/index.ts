@@ -7,7 +7,7 @@ interface SearchOptions {
 	models: () => ReadonlyArray<{ id: string; api?: string }>;
 }
 
-/** 搜索代理只保留会话生命周期状态；搜索模式由每次工具调用指定。 */
+/** 搜索代理只保留会话生命周期状态。 */
 export function registerSearch(pi: ExtensionAPI, options: SearchOptions) {
 	let stopped = false;
 	const delegate = () => !stopped && options.state()?.provider === "tsgw"

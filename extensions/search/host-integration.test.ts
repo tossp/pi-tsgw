@@ -150,9 +150,9 @@ test("Pi SDK 源码宿主：tsgw_search 委托使用运行时认证与真实 Res
 		};
 		const active = () => host.getActiveToolNames().includes("tsgw_search");
 		// deferred 工具不在模型可见的 AgentState.tools 中，通过宿主嵌套执行 API 调用。
-		const execute = async (signal?: AbortSignal, mode?: "live" | "cached") => {
+		const execute = async (signal?: AbortSignal) => {
 			const ctx = host.extensionRunner.createToolContext("host-search", signal);
-			const outcome = await ctx.executeTool("tsgw_search", { query: "Fixture research question", ...(mode ? { mode } : {}) }, { signal });
+			const outcome = await ctx.executeTool("tsgw_search", { query: "Fixture research question" }, { signal });
 			return { ...outcome.result, isError: outcome.isError };
 		};
 
@@ -223,16 +223,24 @@ test("Pi SDK 源码宿主：tsgw_search 委托使用运行时认证与真实 Res
 			assert.equal(active(), false);
 		});
 
-		await t.test("缓存模式与截断标记经真实适配器后仍保留，下次未指定模式恢复实时", async () => {
+		await t.test("实时搜索经真实适配器后保留截断标记", async () => {
 			behavior = "truncated";
-			const result = await execute(undefined, "cached");
+			const result = await execute();
 			assert.equal(requests.at(-1)!.body.model, luna.id);
-			assert.deepEqual(requests.at(-1)!.body.tools, [{ type: "web_search", search_context_size: "medium", external_web_access: false }]);
+			assert.deepEqual(requests.at(-1)!.body.tools, [{ type: "web_search", search_context_size: "medium", external_web_access: true }]);
 			assert.deepEqual(result.structuredContent, { delegate: luna.id, answer: ANSWER, citations: SOURCES, truncated: true });
 			assert.notEqual(result.isError, true);
 			behavior = "success";
 			assert.notEqual((await execute()).isError, true);
 			assert.deepEqual(requests.at(-1)!.body.tools, [{ type: "web_search", search_context_size: "medium", external_web_access: true }]);
+		});
+
+		await t.test("已移除的 mode 参数在发出请求前被拒绝", async () => {
+			const before = requests.length;
+			const ctx = host.extensionRunner.createToolContext("host-search", undefined);
+			const outcome = await ctx.executeTool("tsgw_search", { query: "Fixture research question", mode: "cached" });
+			assert.equal(outcome.isError, true);
+			assert.equal(requests.length, before);
 		});
 
 		await t.test("HTTP 错误脱敏；调用方取消传递到 HTTP；预先取消不发送请求", async () => {
@@ -261,25 +269,23 @@ test("Pi SDK 源码宿主：tsgw_search 委托使用运行时认证与真实 Res
 			behavior = "success";
 		});
 
-		await t.test("GPT 原生搜索模型和其他主模型均能调用 Luna 代理，每次模式独立且保留主模型", async () => {
+		await t.test("GPT 原生搜索模型和其他主模型均能调用 Luna 代理，固定实时搜索且保留主模型", async () => {
 			for (const model of [luna, runtime.getModel("tsgw", "gpt-6.1-sol"), runtime.getModel("tsgw", "grok-4.7")]) {
 				assert.ok(model);
 				await host.setModel(model);
 				assert.equal(active(), false);
 				assert.ok(!host.agent.state.tools.some(tool => tool.name === "tsgw_search"));
-				for (const mode of ["cached", "live", undefined] as const) {
-					const count = requests.length;
-					const result = await execute(undefined, mode);
-					assert.notEqual(result.isError, true);
-					assert.equal(requests.length, count + 1);
-					assert.equal(requests.at(-1)!.body.model, luna.id);
-					assert.deepEqual(requests.at(-1)!.body.tools, [{
-						type: "web_search", search_context_size: "medium",
-						external_web_access: mode !== "cached",
-					}]);
-					assert.equal(host.model?.id, model.id);
-					assert.equal(host.thinkingLevel, "high");
-				}
+				const count = requests.length;
+				const result = await execute();
+				assert.notEqual(result.isError, true);
+				assert.equal(requests.length, count + 1);
+				assert.equal(requests.at(-1)!.body.model, luna.id);
+				assert.deepEqual(requests.at(-1)!.body.tools, [{
+					type: "web_search", search_context_size: "medium",
+					external_web_access: true,
+				}]);
+				assert.equal(host.model?.id, model.id);
+				assert.equal(host.thinkingLevel, "high");
 			}
 		});
 

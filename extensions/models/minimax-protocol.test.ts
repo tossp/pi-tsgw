@@ -21,7 +21,7 @@ equal(legacy.thinkingLevelMap?.off, undefined);
 
 function apply(payload: Payload, thinkingLevel: ThinkingLevel, entry = config): Payload {
 	return applyModelOperations(payload, {
-		provider: "tsgw", modelId: entry.id, api: entry.api!, thinkingLevel, tsSearchMode: "live",
+		provider: "tsgw", modelId: entry.id, api: entry.api!, thinkingLevel,
 	}) as Payload;
 }
 const levels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;

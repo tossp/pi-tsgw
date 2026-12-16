@@ -54,7 +54,7 @@ function freeze(value: unknown): void {
 }
 function apply(id: string, payload: Payload, thinkingLevel: ThinkingLevel): Payload {
 	return applyModelOperations(payload, { provider: "tsgw", modelId: id,
-		api: id === lite.id ? "openai-completions" : "google-generative-ai", thinkingLevel, tsSearchMode: "live" }) as Payload;
+		api: id === lite.id ? "openai-completions" : "google-generative-ai", thinkingLevel }) as Payload;
 }
 for (const model of [lite, high, flash]) {
 	for (const level of levels) {
@@ -85,7 +85,7 @@ for (const model of [lite, high, flash]) {
 			});
 		}
 		strictEqual(apply(model.id, result, level), result);
-		strictEqual(applyModelOperations(payload, { provider: "other", modelId: model.id, api: model.api!, thinkingLevel: level, tsSearchMode: "live" }), payload);
+		strictEqual(applyModelOperations(payload, { provider: "other", modelId: model.id, api: model.api!, thinkingLevel: level }), payload);
 	}
 }
 

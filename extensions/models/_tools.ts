@@ -19,14 +19,12 @@ export type ThinkingLevel =
 	| "high"
 	| "xhigh"
 	| "max";
-export type WebSearchMode = "cached" | "live";
 
 export interface ModelOperationContext {
 	provider: string;
 	modelId: string;
 	api: string;
 	thinkingLevel: ThinkingLevel;
-	tsSearchMode: WebSearchMode;
 }
 
 export type Payload = Record<string, unknown>;

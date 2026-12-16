@@ -22,7 +22,7 @@ function apply(strategies: Record<string, ThinkingApplier>, id: string, level: T
 	const before = structuredClone(payload);
 	freeze(payload);
 	const writer = new PayloadWriter(payload);
-	strategies[id](writer, { provider: "tsgw", modelId: id, api, thinkingLevel: level, tsSearchMode: "live" });
+	strategies[id](writer, { provider: "tsgw", modelId: id, api, thinkingLevel: level });
 	const result = writer.result();
 	deepStrictEqual(payload, before, `${id}/${level}：输入被修改`);
 	strictEqual(result.messages, payload.messages);

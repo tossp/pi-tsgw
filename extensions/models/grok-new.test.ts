@@ -24,7 +24,7 @@ function freeze(value: unknown): void {
 }
 function apply(payload: Payload, thinkingLevel: ThinkingLevel): Payload {
 	return applyModelOperations(payload, {
-		provider: "tsgw", modelId: config.id, api: config.api!, thinkingLevel, tsSearchMode: "live",
+		provider: "tsgw", modelId: config.id, api: config.api!, thinkingLevel,
 	}) as Payload;
 }
 for (const level of ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const) {
@@ -48,7 +48,7 @@ for (const level of ["off", "minimal", "low", "medium", "high", "xhigh", "max"] 
 	equal(result.store, false);
 	strictEqual(apply(result, level), result);
 }
-// 网关实测只通过文本，未证明原生联网；不能因官方支持或 HTTP 200 激活搜索。
+// 单路实时搜索仅使用 GPT，Grok 聊天模型不注入搜索工具，也不参与代理候选。
 for (const api of ["openai-responses", "openai-completions"]) {
 	equal(builtinSearchSupport(config.id, api), undefined);
 	equal(resolveSearchDelegate([{ id: config.id, api }]), undefined);

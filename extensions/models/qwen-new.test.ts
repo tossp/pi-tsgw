@@ -21,7 +21,7 @@ function freeze(value: unknown): void {
 	}
 }
 function apply(payload: Payload, id: string, api: string, thinkingLevel: ThinkingLevel): Payload {
-	return applyModelOperations(payload, { provider: "tsgw", modelId: id, api, thinkingLevel, tsSearchMode: "live" }) as Payload;
+	return applyModelOperations(payload, { provider: "tsgw", modelId: id, api, thinkingLevel }) as Payload;
 }
 
 for (const entry of cases) {
@@ -65,7 +65,7 @@ for (const entry of cases) {
 			strictEqual(apply(result, entry.id, entry.api, level), result);
 			for (const key of ["enable_search", "search_options", "enable_code_interpreter"]) equal(Object.hasOwn(result, key), false);
 			strictEqual(applyModelOperations(input, { provider: "other", modelId: entry.id, api: entry.api,
-				thinkingLevel: level, tsSearchMode: "live" }), input);
+				thinkingLevel: level }), input);
 		}
 		equal(builtinSearchSupport(entry.id, entry.api), undefined);
 		equal(resolveSearchDelegate([entry]), undefined);

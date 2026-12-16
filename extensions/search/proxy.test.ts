@@ -53,19 +53,19 @@ function fixture() {
 	const ctx = { modelRegistry: registry } as unknown as ExtensionToolContext;
 	return {
 		tool, registry, model, calls: () => calls, payload: () => payload, operation: () => operation,
-		run: (signal?: AbortSignal, mode?: "live" | "cached") => tool.execute("call", { query: "question", ...(mode ? { mode } : {}) }, signal, undefined, ctx),
+		run: (signal?: AbortSignal) => tool.execute("call", { query: "question" }, signal, undefined, ctx),
 		delegate: (value: SearchDelegate | undefined) => { delegate = value; },
 		reply: (value: Partial<Reply>) => { reply = { ...reply, ...value }; },
 		throw: () => { thrown = true; },
 	};
 }
 
-test("代理按调用模式向冻结请求体注入参数并保留 Pi 用量与引用 URL", async () => {
+test("代理向冻结请求体注入实时搜索参数并保留 Pi 用量与引用 URL", async () => {
 	const f = fixture();
 	assert.equal(f.tool.exposure, "deferred");
 	assert.equal(f.tool.namespace?.name, "tsgw_search");
 	const controller = new AbortController();
-	const result = await f.run(controller.signal, "cached");
+	const result = await f.run(controller.signal);
 	assert.equal(result.usage, usage);
 	assert.equal(result.isError, undefined);
 	assert.deepEqual(result.structuredContent, {
@@ -74,20 +74,10 @@ test("代理按调用模式向冻结请求体注入参数并保留 Pi 用量与�
 	});
 	assert.deepEqual(f.payload(), {
 		model: "gpt-6-luna", keep: 42, text: { verbosity: "low" },
-		tools: [{ type: "web_search", search_context_size: "medium", external_web_access: false }],
+		tools: [{ type: "web_search", search_context_size: "medium", external_web_access: true }],
 	});
 	controller.abort();
 	assert.equal(f.operation()?.aborted, true);
-});
-
-test("每次调用独立选择模式，省略时回到实时且不继承前次缓存模式", async () => {
-	const f = fixture();
-	for (const mode of [undefined, "cached", "live", "cached", undefined] as const) {
-		await f.run(undefined, mode);
-		assert.equal((f.payload() as { tools: { external_web_access: boolean }[] }).tools[0]!.external_web_access,
-			mode !== "cached");
-	}
-	assert.equal(f.calls(), 5);
 });
 
 test("代理在请求前校验当前委托模型与注册表中的实际协议", async () => {

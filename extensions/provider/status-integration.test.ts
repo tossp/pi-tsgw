@@ -47,7 +47,7 @@ await withUi(async ({ pi, ctx, statuses, notices, choices, dialogs, setConfigure
 
 await withUi(async ({ pi, ctx, statuses, choices, dialogs, dir }) => {
 	deepStrictEqual([...statuses.keys()], ["command:/tsgw status"], "底部只保留 TSGW 入口");
-	equal(pi.commands.has("tsgw-search"), false, "搜索模式由工具按次选择，不再注册设置命令");
+	equal(pi.commands.has("tsgw-search"), false, "实时搜索无需模式设置命令");
 	const before = readFileSync(join(dir, "settings.json"), "utf8");
 	choices.push(undefined);
 	await pi.invokeCommand("tsgw", ctx);

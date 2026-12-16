@@ -13,7 +13,6 @@ import {
 	isPlainObject,
 	type Payload,
 	PayloadWriter,
-	type WebSearchMode,
 } from "./_tools.ts";
 
 const OPENAI_RESPONSES = "openai-responses";
@@ -76,7 +75,7 @@ function isExistingWebSearchTool(tools: readonly unknown[]): boolean {
 	});
 }
 
-function applyGptSearch(writer: PayloadWriter, mode: WebSearchMode): void {
+function applyGptSearch(writer: PayloadWriter): void {
 	const tools = writer.get("tools");
 	if (tools !== undefined && !Array.isArray(tools)) return;
 	const currentTools = tools ?? [];
@@ -86,7 +85,7 @@ function applyGptSearch(writer: PayloadWriter, mode: WebSearchMode): void {
 		{
 			type: "web_search",
 			search_context_size: "medium",
-			external_web_access: mode === "live",
+			external_web_access: true,
 		},
 	]);
 }
@@ -102,14 +101,13 @@ export function applyBuiltinSearchTool<T>(
 	payload: T,
 	modelId: string,
 	api: string,
-	mode: WebSearchMode,
 ): T | Payload {
 	if (!isPlainObject(payload)) return payload;
 	const writer = new PayloadWriter(payload);
 	const support = builtinSearchSupport(modelId, api);
 
 	if (support === "gpt") {
-		applyGptSearch(writer, mode);
+		applyGptSearch(writer);
 		return writer.result();
 	}
 	return payload;

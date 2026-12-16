@@ -40,7 +40,7 @@ pi install npm:pi-tsgw
 
 图片生成和编辑默认使用 `gpt-image-2`，可传 `model` 指定网关支持的图片模型 ID。图片调用复用宿主认证，失败不自动重试或换模型。
 
-本地上传工具名为 `tsgw_upload_local_file`，不再提供旧名 `upload_local_file`；已有调用需更新。代理搜索仅使用可用目录内的 GPT，支持原生搜索的 TSGW 主模型也可调用；每次由模型选择 `mode: "live" | "cached"`，省略时默认实时。旧全局 `tsgw.tsSearch` 和 `/tsgw-search` 设置入口已移除，底部仅保留 TSGW 入口。
+本地上传工具名为 `tsgw_upload_local_file`，不再提供旧名 `upload_local_file`；已有调用需更新。`tsgw_search({ query })` 仅使用可用目录内的 GPT 实时搜索，支持原生搜索的 TSGW 主模型也可调用。旧调用需移除 `mode` 参数。旧全局 `tsgw.tsSearch` 和 `/tsgw-search` 设置入口已移除，底部仅保留 TSGW 入口。
 
 ## 可选邮件配置
 

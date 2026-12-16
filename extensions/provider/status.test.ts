@@ -166,21 +166,19 @@ function testBuiltinSearchSupport(): void {
 			const expected = api === "openai-responses" && gptModels.includes(model) ? "gpt" : undefined;
 			strictEqual(builtinSearchSupport(model, api), expected, `${model}/${api}`);
 			// 查询与实际注入使用同一支持判断；不支持仍返回原对象。
-			for (const mode of ["cached", "live"] as const) {
-				const input = Object.freeze({ marker: "preserve" });
-				const result = applyBuiltinSearchTool(input, model, api, mode);
-				if (expected === undefined) {
-					strictEqual(result, input);
-				} else {
-					deepStrictEqual(result, {
-						...input,
-						tools: [{
-							type: "web_search",
-							search_context_size: "medium",
-							external_web_access: mode === "live",
-						}],
-					});
-				}
+			const input = Object.freeze({ marker: "preserve" });
+			const result = applyBuiltinSearchTool(input, model, api);
+			if (expected === undefined) {
+				strictEqual(result, input);
+			} else {
+				deepStrictEqual(result, {
+					...input,
+					tools: [{
+						type: "web_search",
+						search_context_size: "medium",
+						external_web_access: true,
+					}],
+				});
 			}
 		}
 	}

@@ -41,7 +41,7 @@ function freeze(value: unknown): void {
 }
 function apply(payload: Payload, thinkingLevel: ThinkingLevel): Payload {
 	return applyModelOperations(payload, {
-		provider: "tsgw", modelId: id, api: config.api!, thinkingLevel, tsSearchMode: "live",
+		provider: "tsgw", modelId: id, api: config.api!, thinkingLevel,
 	}) as Payload;
 }
 const levels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -65,7 +65,7 @@ for (const level of levels) {
 	strictEqual((result.text as Payload).format, input.text.format);
 	strictEqual(apply(result, level), result);
 	strictEqual(applyModelOperations(input, {
-		provider: "other", modelId: id, api: config.api!, thinkingLevel: level, tsSearchMode: "live",
+		provider: "other", modelId: id, api: config.api!, thinkingLevel: level,
 	}), input);
 }
 // 官方支持不等于网关原生搜索已验收：本批不自动启用搜索或搜索代理。
@@ -216,7 +216,7 @@ for (const newId of ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra"]) {
 	const newOptions = {
 		maxTokens: 512, maxRetries: 0, fetch: fakeFetch,
 		onPayload: (payload: unknown) => applyModelOperations(payload, {
-			provider: "tsgw", modelId: newId, api: "openai-responses", thinkingLevel: "medium", tsSearchMode: "live",
+			provider: "tsgw", modelId: newId, api: "openai-responses", thinkingLevel: "medium",
 		}),
 	};
 	for (const level of ["minimal", "low", "medium", "high", "xhigh", "max", undefined] as const) {

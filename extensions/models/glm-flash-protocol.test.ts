@@ -15,7 +15,7 @@ const cases = [
 
 function apply(payload: Payload, thinkingLevel: ThinkingLevel, model = config): Payload {
 	return applyModelOperations(payload, {
-		provider: "tsgw", modelId: model.id, api: model.api!, thinkingLevel, tsSearchMode: "live",
+		provider: "tsgw", modelId: model.id, api: model.api!, thinkingLevel,
 	}) as Payload;
 }
 

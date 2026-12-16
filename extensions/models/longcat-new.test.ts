@@ -51,7 +51,6 @@ function apply(
 		modelId: id,
 		api: "openai-completions",
 		thinkingLevel: level,
-		tsSearchMode: "live",
 	});
 	const result = writer.result();
 	deepStrictEqual(payload, before, `${id}/${level}：输入被修改`);
@@ -190,7 +189,6 @@ for (const level of ["off", "max"] as const) {
 			modelId: "longcat-2.5-preview",
 			api: "openai-completions",
 			thinkingLevel: level,
-			tsSearchMode: "live",
 		},
 	);
 	if (!isPlainObject(raw)) throw new Error("调度结果应为普通对象");
@@ -205,7 +203,6 @@ strictEqual(
 		modelId: "longcat-2.5-preview",
 		api: "openai-completions",
 		thinkingLevel: "high",
-		tsSearchMode: "live",
 	}),
 	foreign,
 	"非 tsgw 请求原样返回",
@@ -233,7 +230,7 @@ try {
 	const model = runtime.getModel("tsgw", m25.id)!;
 	const result = await runtime.streamSimple(model, { messages: [{ role: "user", content: "test", timestamp: 0 }] }, {
 		reasoning: "low", maxTokens: 512, maxRetries: 0,
-		onPayload: payload => applyModelOperations(payload, { provider: "tsgw", modelId: m25.id, api: m25.api!, thinkingLevel: "low", tsSearchMode: "live" }),
+		onPayload: payload => applyModelOperations(payload, { provider: "tsgw", modelId: m25.id, api: m25.api!, thinkingLevel: "low" }),
 	}).result();
 	equal(result.stopReason, "stop", result.errorMessage ?? m25.id);
 } finally { globalThis.fetch = originalFetch; }

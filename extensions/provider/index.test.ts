@@ -186,7 +186,7 @@ async function testSettingsConfig(): Promise<void> {
 		?.baseUrl;
 	strictEqual(baseUrl, "https://gateway.example.net/v1");
 
-	// 已退出的 tsSearch 配置不再限制搜索；原生请求默认实时。
+	// 已退出的 tsSearch 配置不再限制搜索；原生请求固定实时。
 	for (const tsSearch of [undefined, "off", "invalid", null, false, 42, {}, "cached", "live"]) {
 		const piSearch = await createPi({ tsgw: { tsSearch } });
 		sessionStart(piSearch, new FakeContext(TSGW_SOL, "off"));
