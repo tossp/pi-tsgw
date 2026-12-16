@@ -26,6 +26,22 @@ export interface Transcription {
 
 export class AudioError extends Error {}
 
+// 喜鹊的 speech 目录不会把裸 TTS 型号加入聊天路由。指定渠道后仍须按 MiMo 的聊天协议提交。
+const mimoModels = {
+	preset: "xiaomi/mimo-v2.5-tts",
+	design: "xiaomi/mimo-v2.5-tts-voicedesign",
+	clone: "xiaomi/mimo-v2.5-tts-voiceclone",
+};
+
+function generationModel(type: string, requested?: string) {
+	const expected = mimoModels[type === "design" || type === "clone" ? type : "preset"];
+	if (requested === undefined) return expected;
+	const known = Object.values(mimoModels).find(id => id === requested || id === `xiaomi/${requested}`);
+	if (known === expected) return expected;
+	if (known || expected !== mimoModels.preset) throw new AudioError("MiMo 音色型号与 type 不匹配，请省略 model 或提供对应型号。");
+	return requested;
+}
+
 export function prepareGeneration(input: Generation) {
 	const { type, text, instructions, reference, optimize_text_preview: optimize, format = "mp3" } = input;
 	const design = type === "design", clone = type === "clone";
@@ -34,11 +50,11 @@ export function prepareGeneration(input: Generation) {
 	if (clone !== (reference !== undefined)) throw new AudioError("仅 clone 必须提供有权使用的 reference 录音。");
 	if (text === undefined ? !optimize : !text.trim()) throw new AudioError("请提供播报正文，仅 design 开启正文优化时可以省略。");
 	if ((design || clone) && text && singing.test(text)) throw new AudioError("唱歌标签仅支持预置音色。");
-	if (input.model !== undefined) {
-		if (design || clone) throw new AudioError("音色设计和克隆使用 MiMo 专用协议，请省略 model。");
+	const model = generationModel(type, input.model);
+	if (!Object.values(mimoModels).includes(model)) {
 		return {
-			path: "/audio/speech", model: input.model,
-			body: JSON.stringify({ model: input.model, input: text, voice: type, instructions, response_format: format }),
+			path: "/audio/speech", model,
+			body: JSON.stringify({ model, input: text, voice: type, instructions, response_format: format }),
 			decode: async (response: Response) => {
 				const bytes = await readBytes(response, maxAudioBytes);
 				if (!matchesAudio(bytes, format)) throw new AudioError("语音响应不是所选格式的完整音频。");
@@ -46,13 +62,10 @@ export function prepareGeneration(input: Generation) {
 			},
 		};
 	}
-	let model = "mimo-v2.5-tts";
 	const audio: Record<string, unknown> = { format };
 	if (design) {
-		model = "mimo-v2.5-tts-voicedesign";
 		audio.optimize_text_preview = optimize ?? false;
 	} else if (reference) {
-		model = "mimo-v2.5-tts-voiceclone";
 		audio.voice = `data:${mimeType(reference.format)};base64,${reference.bytes.toString("base64")}`;
 	} else {
 		if (!voices.includes(type)) throw new AudioError("请使用 MiMo 预置音色，或指定支持 /audio/speech 的 model 和音色。");

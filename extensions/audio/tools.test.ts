@@ -34,9 +34,9 @@ test("Pi SDK 音频工具使用运行时认证，保持原始音频并隔离外�
 			const { result, isError } = await call({ type: "冰糖", text: "(唱歌)晚风", instructions: "轻柔", format: "wav", output: "inline" });
 			assert.ok(!isError, JSON.stringify(result.content));
 			assert.equal(requests[0].url, `${TEST_ROOT}/v1/chat/completions`);
-			assert.deepEqual(await requests[0].json(), { model: "mimo-v2.5-tts", stream: false, audio: { format: "wav", voice: "冰糖" },
+			assert.deepEqual(await requests[0].json(), { model: "xiaomi/mimo-v2.5-tts", stream: false, audio: { format: "wav", voice: "冰糖" },
 				messages: [{ role: "user", content: "轻柔" }, { role: "assistant", content: "(唱歌)晚风" }] });
-			assert.deepEqual(result.structuredContent, { model: "mimo-v2.5-tts", bytes: wav.length,
+			assert.deepEqual(result.structuredContent, { model: "xiaomi/mimo-v2.5-tts", bytes: wav.length,
 				content: [{ type: "audio", mimeType: "audio/wav", data: audio.data }] });
 			assert.ok(!JSON.stringify([result.content, result.details]).includes(audio.data));
 			assert.deepEqual(await readdir(cwd), []);
@@ -49,17 +49,17 @@ test("Pi SDK 音频工具使用运行时认证，保持原始音频并隔离外�
 			assert.deepEqual(await readFile(path), wav);
 			assert.equal((await stat(path)).mode & 0o777, 0o600);
 			assert.ok(!JSON.stringify(result).includes(audio.data));
-			assert.deepEqual(await requests.at(-1)!.json(), { model: "mimo-v2.5-tts-voicedesign", stream: false,
+			assert.deepEqual(await requests.at(-1)!.json(), { model: "xiaomi/mimo-v2.5-tts-voicedesign", stream: false,
 				messages: [{ role: "user", content: "沉稳" }], audio: { format: "wav", optimize_text_preview: true } });
 			const cloned = await call({ type: "clone", reference: audio, text: "你好", format: "wav" });
 			assert.ok(!cloned.isError);
-			assert.deepEqual(await requests.at(-1)!.json(), { model: "mimo-v2.5-tts-voiceclone", stream: false,
+			assert.deepEqual(await requests.at(-1)!.json(), { model: "xiaomi/mimo-v2.5-tts-voiceclone", stream: false,
 				messages: [{ role: "assistant", content: "你好" }], audio: { format: "wav", voice: `data:audio/wav;base64,${audio.data}` } });
 		});
 		await t.test("相对路径按内容识别格式，克隆只发送原始录音且不会覆盖同名文件", async () => {
 			const name = "参考 录音.mp3";
 			await writeFile(join(cwd, name), wav);
-			const params = { type: "clone", text: "你好", reference: { path: name }, format: "wav" };
+			const params = { type: "clone", model: "xiaomi/mimo-v2.5-tts-voiceclone", text: "你好", reference: { path: name }, format: "wav" };
 			const first = await call(params);
 			assert.ok(!first.isError, JSON.stringify(first.result.content));
 			const body = await requests.at(-1)!.json();
@@ -86,6 +86,7 @@ test("Pi SDK 音频工具使用运行时认证，保持原始音频并隔离外�
 		await t.test("音色组合、录音或编码不合法时不发请求", async () => {
 			const before = requests.length;
 			for (const params of [{ type: "design", text: "a" }, { type: "design", instructions: "a" },
+				{ type: "clone", text: "a", reference: audio, model: "xiaomi/mimo-v2.5-tts" },
 				{ type: "clone", text: "a" }, { type: "clone", text: "[sing]a", reference: audio },
 				{ type: "冰糖", text: "a", reference: audio }, { type: "冰糖", text: "a", optimize_text_preview: false },
 				{ type: "clone", text: "a", reference: { ...audio, format: "mp3" } },

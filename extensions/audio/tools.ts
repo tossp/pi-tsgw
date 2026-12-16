@@ -27,7 +27,7 @@ const generate = Type.Object({
 	output: Type.Optional(Type.Union([Type.Literal("file"), Type.Literal("inline")], {
 		default: "file", description: "file 保存到独立临时目录，inline 仅返回 content[0] 音频块。",
 	})),
-	model: Type.Optional(Type.String({ ...nonempty, description: "省略走 MiMo 专用协议。指定时走 /audio/speech，须支持二进制 MP3 或 WAV。" })),
+	model: Type.Optional(Type.String({ ...nonempty, description: "省略时按 type 选择小米 MiMo 合成型号。其他厂商的型号走 /audio/speech，须支持二进制 MP3 或 WAV。" })),
 	timeout: Type.Optional(Type.Number({ minimum: 1, maximum: 300, default: 300, description: "超时秒数。" })),
 }, { additionalProperties: false });
 const transcribe = Type.Object({

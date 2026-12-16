@@ -14,8 +14,8 @@ license: MIT
 
 - 预置音色用 `type` 指定 `mimo_default`、冰糖、茉莉、苏打、白桦、Mia、Chloe、Milo 或 Dean。`text` 是原样播报的正文，`instructions` 描述语速、情绪、方言等。仅预置音色支持在正文开头使用 `(唱歌)`、`(sing)` 或 `(singing)`。呼吸和停顿等标签放在正文相应位置，不保证精确时长或旋律。
 - `type: "design"` 需要 `instructions`。仅用户授权改写正文时传 `optimize_text_preview: true`，同时省略 `text` 表示授权生成正文。核对返回的 `final_text_preview`。
-- `type: "clone"` 需要 `reference`，仅此模式可以提供参考音频。设计与克隆分别使用 `mimo-v2.5-tts-voicedesign` 和 `mimo-v2.5-tts-voiceclone`，预置音色使用 `mimo-v2.5-tts`。
-- 需要使用网关的 `/v1/audio/speech` 时显式传 `model` 和该模型支持的音色 `type`。仅支持直接返回 MP3 或 WAV 的模型。音色设计和克隆请省略 `model`。
+- `type: "clone"` 需要 `reference`，仅此模式可以提供参考音频。设计与克隆分别使用 `xiaomi/mimo-v2.5-tts-voicedesign` 和 `xiaomi/mimo-v2.5-tts-voiceclone`，预置音色使用 `xiaomi/mimo-v2.5-tts`。
+- 上述 MiMo 型号均走 `/v1/chat/completions`。其他厂商使用 `/v1/audio/speech` 时显式传 `model` 和该模型支持的音色 `type`。仅支持直接返回 MP3 或 WAV 的模型。音色设计和克隆请省略 `model`。
 
 生成结果最大 10 MiB。默认使用 `output: "file"`，写入 Pi 主机的私有临时目录，返回 `path`、`mimeType`、`bytes` 和 `model`。需要交付时按用户授权处理，不自动上传。保存失败不重复生成。
 
