@@ -1,6 +1,7 @@
 import type { ProviderHeaders, ProviderImages } from "@earendil-works/pi-ai";
 import { OPENAI_IMAGE_API as IMAGE_API } from "#tsgw/models/vendors/openai";
-import { abortable, ImageFailure, parseUsage, record } from "./response.ts";
+import { abortable } from "../abortable.ts";
+import { ImageFailure, parseUsage, record } from "./response.ts";
 import type { TsgwImagesResult } from "./parameters.ts";
 import { createImageRequest, serializeImageRequest } from "./request.ts";
 import { readImageResponse } from "./stream-response.ts";

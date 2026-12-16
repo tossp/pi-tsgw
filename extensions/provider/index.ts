@@ -12,6 +12,7 @@ import {
 import { join } from "node:path";
 import { registerGatewayTracing } from "./tracing.ts";
 import { registerMagpie } from "#tsgw/magpie/controller";
+import { registerAudioTools } from "#tsgw/audio/tools";
 import {
 	DEFAULT_ROOT,
 	PROVIDER_ID,
@@ -97,6 +98,7 @@ export async function registerTsgwProvider(
 	pi: ExtensionAPI, settings: TsgwSettings,
 ): Promise<void> {
 	const root = rootForRuntime(settings.baseUrl);
+	registerAudioTools(pi, root);
 	const imagesEnabled = supportsImageModels(VERSION);
 	const classifiersEnabled = supportsClassifierModels(VERSION);
 	const traceEnabled = settings.traceHeaders !== false;

@@ -1,6 +1,7 @@
 import type { ImageContent } from "@earendil-works/pi-ai";
 import type { ImageFormat, ImageOperation } from "./parameters.ts";
-import { ImageFailure, MAX_RESPONSE_BYTES, abortable, parseImages, readJson, record } from "./response.ts";
+import { abortable } from "../abortable.ts";
+import { ImageFailure, MAX_RESPONSE_BYTES, parseImages, readJson, record } from "./response.ts";
 
 export interface ExpectedImageResponse { count: number; format: ImageFormat; stream: boolean; operation: ImageOperation }
 // 单事件仍是单图预算；总预算覆盖每图最多三张 partial、一张 completed 及少量控制帧。

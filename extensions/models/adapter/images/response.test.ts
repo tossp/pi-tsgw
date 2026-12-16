@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ImageApi, ImageModel } from "@earendil-works/pi-ai";
-import { ImageFailure, MAX_RESPONSE_BYTES, abortable, parseImage, parseImages, parseUsage, readJson } from "./response.ts";
+import { abortable } from "../abortable.ts";
+import { ImageFailure, MAX_RESPONSE_BYTES, parseImage, parseImages, parseUsage, readJson } from "./response.ts";
 import { PNG, REAL_IMAGE_FIXTURES, jpegContainer, pngContainer, webpContainer } from "./image-fixtures.test.ts";
 import type { ImageFormat } from "./parameters.ts";
 
