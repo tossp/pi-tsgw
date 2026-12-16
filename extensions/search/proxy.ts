@@ -10,18 +10,25 @@ interface SearchProxyOptions {
 	delegate: () => SearchDelegate | undefined;
 }
 
-/** 只收集引用元数据；HTTP、流与响应解析由 Pi 负责。 */
+function addSource(urls: Set<string>, value: unknown) {
+	const url = isPlainObject(value) ? value.url : value;
+	if (typeof url !== "string" || urls.size >= 50) return;
+	const parsed = URL.parse(url);
+	if (parsed && !parsed.username && !parsed.password && ["https:", "http:"].includes(parsed.protocol)) urls.add(url);
+}
+
+/** 有些渠道只在正文给出 Markdown 或裸链接。保留路径中的成对括号，排除链接外的标点。 */
+function collectAnswerSources(answer: string, urls: Set<string>) {
+	const links = /https?:\/\/(?:[^\s<>"`()[\]{}，。；！？、（）“”‘’【】]|\([^\s()]*\))+/gi;
+	for (const [link] of answer.matchAll(links)) {
+		if (urls.size >= 50) break;
+		addSource(urls, link.replace(/[.,;:!?'*]+$/, ""));
+	}
+}
+
 function collectSources(event: unknown, urls: Set<string>): void {
 	if (!isPlainObject(event)) return;
-	const add = (value: unknown) => {
-		const url = typeof value === "string" ? value
-			: isPlainObject(value) ? value.url : undefined;
-		if (typeof url !== "string" || urls.size >= 50) return;
-		try {
-			const parsed = new URL(url);
-			if (parsed.protocol === "http:" || parsed.protocol === "https:") urls.add(url);
-		} catch { /* 忽略格式错误的元数据，绝不将其作为来源。 */ }
-	};
+	const add = (value: unknown) => addSource(urls, value);
 	if (event.type === "response.output_text.annotation.added") add(event.annotation);
 	const fromItem = (item: unknown) => {
 		if (!isPlainObject(item) || !Array.isArray(item.content)) return;
@@ -89,6 +96,7 @@ export function registerSearchProxyTool(pi: ExtensionAPI, options: SearchProxyOp
 			const answer = response.content.filter(part => part.type === "text").map(part => part.text).join("\n");
 			const failed = response.stopReason === "error" || response.stopReason === "aborted";
 			const truncated = response.stopReason === "length";
+			if (!failed) collectAnswerSources(answer, sources);
 			const result = { delegate: model.id, answer: failed ? "" : answer, citations: [...sources], truncated };
 			// 不暴露供应商原始错误（可能包含请求头、URL 或凭据）。
 			const text = failed

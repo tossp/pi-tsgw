@@ -13,7 +13,7 @@ const usage: Reply["usage"] = {
 	cost: { input: 0.1, output: 0.2, cacheRead: 0.01, cacheWrite: 0, total: 0.31 },
 };
 
-function fixture() {
+function fixture(withAnnotations = true) {
 	let tool!: Tool;
 	let delegate: SearchDelegate | undefined = { modelId: "gpt-6-luna", kind: "gpt" };
 	const model = { ...modelsForRoot("https://proxy-test.invalid").find(model => model.id === "gpt-6-luna")!, provider: "tsgw" } as NonNullable<ReturnType<Registry["find"]>>;
@@ -35,7 +35,7 @@ function fixture() {
 			const original = Object.freeze({ model: model.id, tools: Object.freeze([]), keep: 42 });
 			payload = options?.onPayload?.(original, model as never);
 			const url = "https://source.example/article";
-			for (const event of [
+			if (withAnnotations) for (const event of [
 				{ type: "response.output_text.annotation.added", annotation: { url } },
 				{ type: "response.output_item.done", item: { content: [{ annotations: [{ url }] }] } },
 				{ type: "response.output_item.done", item: { content: [{ annotations: [
@@ -80,6 +80,26 @@ test("代理向冻结请求体注入实时搜索参数并保留 Pi 用量与引�
 	assert.equal(f.operation()?.aborted, true);
 });
 
+test("无引用元数据时从回答提取链接，保留路径括号和查询参数，忽略带凭据的 URL", async () => {
+	const f = fixture(false);
+	const answer = "[RFC Editor 原文](https://www.rfc-editor.org/rfc/rfc9110.html)。" +
+		"另见 https://example.org/wiki/A_(B)?x=1&y=2，<http://example.org/page>。" +
+		"重复 https://www.rfc-editor.org/rfc/rfc9110.html. [忽略](https://user:pass@example.org/)";
+	f.reply({ content: [{ type: "text", text: answer }] });
+	assert.partialDeepStrictEqual((await f.run()).structuredContent, { answer, citations: [
+		"https://www.rfc-editor.org/rfc/rfc9110.html", "https://example.org/wiki/A_(B)?x=1&y=2", "http://example.org/page",
+	] });
+});
+
+test("元数据优先，正文链接去重并共享 50 条上限", async () => {
+	const f = fixture();
+	const links = Array.from({ length: 55 }, (_, i) => `https://example.org/${i}`);
+	f.reply({ content: [{ type: "text", text: `https://source.example/other ${links.join(" ")}` }] });
+	assert.partialDeepStrictEqual((await f.run()).structuredContent, { citations: [
+		"https://source.example/article", "https://source.example/other", ...links.slice(0, 48),
+	] });
+});
+
 test("代理在请求前校验当前委托模型与注册表中的实际协议", async () => {
 	const f = fixture();
 	f.delegate(undefined);
@@ -92,7 +112,7 @@ test("代理在请求前校验当前委托模型与注册表中的实际协议",
 
 test("代理保留失败用量但绝不暴露提供方原始错误或部分回答", async () => {
 	const f = fixture();
-	f.reply({ stopReason: "error", errorMessage: "secret-provider-error", content: [{ type: "text", text: "partial-private-response" }] });
+	f.reply({ stopReason: "error", errorMessage: "secret-provider-error", content: [{ type: "text", text: "https://partial-private-response.example/" }] });
 	const result = await f.run();
 	assert.equal(result.isError, true);
 	assert.equal(result.usage, usage);
