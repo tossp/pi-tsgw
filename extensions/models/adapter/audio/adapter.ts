@@ -1,23 +1,25 @@
 import { isPlainObject } from "../../_tools.ts";
-import { decodeAudio, matchesAudio, mimeType, type AudioSource, type Format } from "./data.ts";
+import { decodeAudio, matchesAudio, mimeType, type Format } from "./data.ts";
 
 // 沿用 compute 的 MiMo 音频协议。仅用于按次调用，不加入聊天目录或子代理候选。
 const voices = ["mimo_default", "冰糖", "茉莉", "苏打", "白桦", "Mia", "Chloe", "Milo", "Dean"];
 const singing = /^\s*(?:\((?:唱歌|sing|singing)\)|（(?:唱歌|sing|singing)）|\[(?:唱歌|sing|singing)\]|［(?:唱歌|sing|singing)］)/i;
 const maxAudioBytes = 10 * 1024 * 1024;
 
+type AudioInput = { bytes: Buffer<ArrayBuffer>; format: Format };
+
 export interface Generation {
 	type: string;
 	text?: string;
 	instructions?: string;
-	reference?: AudioSource;
+	reference?: AudioInput;
 	optimize_text_preview?: boolean;
 	format?: Format;
 	model?: string;
 }
 
 export interface Transcription {
-	audio: AudioSource;
+	audio: AudioInput;
 	language?: "auto" | "zh" | "en";
 	model?: string;
 }
@@ -51,8 +53,7 @@ export function prepareGeneration(input: Generation) {
 		audio.optimize_text_preview = optimize ?? false;
 	} else if (reference) {
 		model = "mimo-v2.5-tts-voiceclone";
-		decodeAudio(reference);
-		audio.voice = `data:${mimeType(reference.format)};base64,${reference.data}`;
+		audio.voice = `data:${mimeType(reference.format)};base64,${reference.bytes.toString("base64")}`;
 	} else {
 		if (!voices.includes(type)) throw new AudioError("请使用 MiMo 预置音色，或指定支持 /audio/speech 的 model 和音色。");
 		audio.voice = type;
@@ -80,14 +81,13 @@ export function prepareGeneration(input: Generation) {
 
 function audioResult(bytes: Buffer, format: Format, preview?: string) {
 	return {
-		content: [{ type: "audio" as const, mimeType: mimeType(format), data: bytes.toString("base64") }],
-		bytes: bytes.length,
+		bytes, format,
 		...(preview !== undefined ? { final_text_preview: preview } : {}),
 	};
 }
 
 export function prepareTranscription({ audio, language = "auto", model = "mimo-v2.5-asr" }: Transcription) {
-	const bytes = decodeAudio(audio);
+	const { bytes } = audio;
 	const body = new FormData();
 	body.set("model", model);
 	body.set("file", new Blob([bytes], { type: mimeType(audio.format) }), `audio.${audio.format}`);

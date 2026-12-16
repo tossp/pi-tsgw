@@ -40,6 +40,8 @@ pi install npm:pi-tsgw
 
 图片生成和编辑默认使用 `gpt-image-2`，可传 `model` 指定网关支持的图片模型 ID。图片调用复用宿主认证，失败不自动重试或换模型。
 
+`tsgw_generate_audio` 默认保存到本地临时文件，传 `output: "inline"` 可直接取得音频块。转写的 `audio` 和声音克隆的 `reference` 均支持 `{ path }`。
+
 视频生成须指定完整渠道和模型 ID。用 `tsgw_generate_video` 提交，凭返回的任务 ID 调用 `tsgw_video_status` 查询，完成后用 `tsgw_download_video` 保存到本地临时目录。
 
 本地上传工具名为 `tsgw_upload_local_file`，不再提供旧名 `upload_local_file`；已有调用需更新。`tsgw_search({ query })` 仅使用可用目录内的 GPT 实时搜索，支持原生搜索的 TSGW 主模型也可调用。旧调用需移除 `mode` 参数。旧全局 `tsgw.tsSearch` 和 `/tsgw-search` 设置入口已移除，底部仅保留 TSGW 入口。

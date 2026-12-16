@@ -17,16 +17,26 @@ license: MIT
 - `type: "clone"` 需要 `reference`，仅此模式可以提供参考音频。设计与克隆分别使用 `mimo-v2.5-tts-voicedesign` 和 `mimo-v2.5-tts-voiceclone`，预置音色使用 `mimo-v2.5-tts`。
 - 需要使用网关的 `/v1/audio/speech` 时显式传 `model` 和该模型支持的音色 `type`。仅支持直接返回 MP3 或 WAV 的模型。音色设计和克隆请省略 `model`。
 
-成功时从结构化结果的 `content[0]` 读取完整 `{ type: "audio", mimeType, data }`，最大 10 MiB。Pi 普通消息不播放音频。在同一次脚本内消费音频块，只输出摘要。需要保存或交付时按用户授权及当前文件工具能力处理，不打印 Base64 或将其放入命令行参数，不自动上传。
+生成结果最大 10 MiB。默认使用 `output: "file"`，写入 Pi 主机的私有临时目录，返回 `path`、`mimeType`、`bytes` 和 `model`。需要交付时按用户授权处理，不自动上传。保存失败不重复生成。
+
+```js
+const result = await tools.tsgw_generate_audio({ type: "冰糖", text: "早上好。" });
+text(result.error ?? result.path);
+```
+
+脚本需要内联音频时显式传 `output: "inline"`，从 `content[0]` 读取完整 `{ type: "audio", mimeType, data }`，不写文件。Pi 普通消息不播放音频，不打印 Base64 或将其放入命令行参数。
 
 ## 转写与参考录音
 
 `tools.tsgw_transcribe_audio` 通过 `/v1/audio/transcriptions` 转写单条完整录音。默认 `mimo-v2.5-asr`，可显式指定网关模型 ID。`language` 可用 `auto`、`zh`、`en`。不提供实时录音、翻译、说话人分离或逐字时间戳。
 
-`audio` 和 `reference` 都只接受 `{ data, format }`。由客户端程序读取原始字节并生成纯 Base64，`format` 填真实的 `wav` 或 `mp3`。不要传路径、URL、data URL、截断的工具输出或由模型抄写的编码。下例假设脚本已取得用户授权的完整 WAV 编码 `data`。
+`audio` 和 `reference` 都支持以下两种输入，每次选一种。
+
+- 本地文件用 `{ path }`。相对路径基于会话工作目录，文件须为 Pi 主机上不超过 100 MB 的普通文件。工具按内容识别 WAV 或 MP3，只发送录音数据。克隆时可传 `reference: { path: "参考录音.wav" }`。
+- 已有编码用 `{ data, format }`。由程序生成完整的纯 Base64，`format` 填 `wav` 或 `mp3`。不接受 URL、data URL 或模型抄写的编码。
 
 ```js
-const result = await tools.tsgw_transcribe_audio({ audio: { data, format: "wav" }, language: "auto" });
+const result = await tools.tsgw_transcribe_audio({ audio: { path: "会议录音.mp3" }, language: "auto" });
 text(result.error ?? result.text);
 ```
 
