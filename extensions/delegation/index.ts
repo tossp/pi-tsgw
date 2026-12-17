@@ -10,7 +10,7 @@ import {
 } from "./policy.ts";
 import type { DelegationFailureKind } from "./failure.ts";
 import { abortable, selectInStages, type SelectionError, type SelectionSource } from "./selection-race.ts";
-import { DELEGATION_KNOWLEDGE, DELEGATION_MODEL_REFERENCES } from "./knowledge.ts";
+import { DELEGATION_KNOWLEDGE, DELEGATION_MODEL_SCORES } from "./knowledge.ts";
 
 const TIMEOUT_MS = 15_000;
 const MAX_CONTEXT_BYTES = 28 * 1024;
@@ -150,7 +150,7 @@ export function registerDelegation(pi: ExtensionAPI): void {
 				attempt.candidates = undefined;
 				models = await abortable(registry.getAvailableOfType("chat", "tsgw", { signal }), signal);
 				const available = buildDelegationCandidates(DELEGATION_KNOWLEDGE, models, getSupportedThinkingLevels,
-					ctx.scopedModels, DELEGATION_MODEL_REFERENCES);
+					ctx.scopedModels, DELEGATION_MODEL_SCORES);
 				attempt.candidates = available;
 				return available;
 			};

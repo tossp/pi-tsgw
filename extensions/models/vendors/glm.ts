@@ -56,9 +56,10 @@ export function glmModels(root: string): ProviderModelConfig[] {
 function recentGlmModels(root: string): ProviderModelConfig[] {
 	const variants: Pick<ProviderModelConfig, "id" | "name" | "api" | "input" | "cost" | "maxTokens">[] = [
 		// https://docs.bigmodel.cn/cn/coding-plan/latest-model
-		// 2026-11-23 喜鹊目录确认原生 Messages、1M 上下文和 128000 输出。公开按量价未知，暂以 0 登记。
+		// 2026-11-23 喜鹊目录确认原生 Messages、1M 上下文和 128000 输出。
+		// 2026-12-17 核对上方国内价格表，5.4 输入/输出/缓存命中为 8/28/2 元，缓存存储限时免费。
 		{ id: "glm-5.4", name: "GLM 5.4", api: "anthropic-messages", input: ["text", "image"], maxTokens: 128000,
-			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
+			cost: { input: 1.18, output: 4.13, cacheRead: 0.295, cacheWrite: 0 } },
 		{ id: "glm-5.3", name: "GLM 5.3", api: "openai-completions", input: ["text"], maxTokens: 131072,
 			cost: { input: 1.18, output: 4.13, cacheRead: 0.295, cacheWrite: 0 } },
 		{ id: "glm-5.3-flash", name: "GLM 5.3 Flash", api: "anthropic-messages", input: ["text", "image"], maxTokens: 131072,

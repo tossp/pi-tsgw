@@ -108,25 +108,27 @@ test("接管指导：只呈现传入候选及其说明，不回查推荐表", ()
 	}
 });
 
-test("型号参考表只列本次候选，同一型号的分数和费用只出现一次", () => {
+test("评分表只列本次候选，每个型号只列一次，不包含目录单价", () => {
 	const models = [chatModel("alpha"), chatModel("beta")];
-	const references = frozen({
-		alpha: { prices: ["1.10", "2.20"], scores: [60, 61, 62, 63] },
-		beta: { prices: ["3.30", "4.40"] },
+	models[0]!.cost = { input: 1.11, output: 2.22, cacheRead: 0.33, cacheWrite: 4.44 };
+	const scores = frozen({
+		alpha: [60, 61, 62, 63],
+		beta: [71, 72, 73, 74, 75],
 	} as const);
-	const candidates = buildDelegationCandidates(KNOWLEDGE, models, () => ALL_LEVELS, [{ model: models[0]! }], references);
+	const candidates = buildDelegationCandidates(KNOWLEDGE, models, () => ALL_LEVELS, [{ model: models[0]! }], scores);
 	const question = buildDelegationContext({ prompt: "任务正文" }, candidates).questions.selection;
 	assert.equal(question.type, "choice");
 	if (question.type !== "choice") return assert.fail("selection 必须是 choice");
 	const guide = buildDelegationGuide(candidates);
 	for (const material of [question.instructions, guide]) {
 		assert.equal(material.match(/\| alpha \|/g)?.length, 1);
-		assert.match(material, /\| alpha \| 1\.10 \| 2\.20 \| 60\.0 \| 61\.0 \| 62\.0 \| 63\.0 \| — \|/);
+		assert.match(material, /\| alpha \| 60\.0 \| 61\.0 \| 62\.0 \| 63\.0 \| — \|/);
 		assert.ok(!material.includes("beta"));
 	}
 	assert.match(question.criteria.option_0, /alpha.*low/);
 	assert.match(question.criteria.option_1, /alpha.*high/);
-	assert.doesNotMatch(JSON.stringify(question.criteria), /1\.10|60\.0/);
+	assert.doesNotMatch(JSON.stringify(question.criteria), /60\.0/);
+	assert.doesNotMatch(JSON.stringify([question, guide]), /1\.11|2\.22|0\.33|4\.44/);
 	assert.match(guide, /tsgw\/alpha:low/);
 	assert.match(guide, /tsgw\/alpha:high/);
 });
