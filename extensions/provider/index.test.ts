@@ -46,7 +46,12 @@ async function testTsSearchRegistration(): Promise<void> {
 		"tsgw_generate_audio", "tsgw_transcribe_audio", "tsgw_generate_video", "tsgw_video_status", "tsgw_download_video",
 		"tsgw_search", "tsgw_email_accounts", "tsgw_email_send"])
 		equal(names.includes(name), true, `必须注册工具 ${name}`);
-	for (const tool of pi.tools as { exposure?: string; namespace?: { name: string } }[]) {
+	for (const tool of pi.tools as { name: string; exposure?: string; defaultActive?: boolean; namespace?: { name: string } }[]) {
+		if (tool.name === "goal_create" || tool.name === "goal_update") {
+			equal(tool.exposure, "model-only");
+			equal(tool.defaultActive, false);
+			continue;
+		}
 		equal(tool.exposure, "deferred");
 		equal(typeof tool.namespace?.name, "string");
 	}

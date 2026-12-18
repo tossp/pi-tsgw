@@ -111,7 +111,7 @@ test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规�
 		for (const type of ["chat", "classifier"] as const)
 			assert.deepEqual(runtime.getModelsOfType(type, PROVIDER_ID), []);
 		const names = session.extensionRunner.getRegisteredCommands().map((command) => command.name).sort();
-		assert.deepEqual(names, ["insagent", "tsgw", "tsgw-refresh"]);
+		assert.deepEqual(names, ["goal", "insagent", "tsgw", "tsgw-refresh"]);
 		await runtime.setRuntimeApiKey(PROVIDER_ID, TEST_KEY);
 		assert.deepEqual(runtime.getAllModels(PROVIDER_ID).map(model => model.id), [...IMAGE_MODEL_IDS], "仅配置密钥不恢复聊天目录");
 		sandbox.catalogIds = [...staticModels.map(model => model.id), ...IMAGE_MODEL_IDS];
