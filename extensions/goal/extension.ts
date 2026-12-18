@@ -237,7 +237,11 @@ export function registerGoal(pi: ExtensionAPI) {
 			"持续实施并核实结果。先核对现场，未知副作用不得重做。需要决定时报告阻塞。",
 			"单独调用 goal_update，不与其他工具同批。报告进展时用 next 指明具体可执行步骤，需要用户答复时用 blocked。申请验收时按条件顺序提供成功工具结果的记录 ID。",
 			`可用结果 ID 与工具：${JSON.stringify([...proofs].slice(-24))}`].join("\n");
-		return { messages: [...event.messages, { role: "system" as const, content, timestamp: Date.now() }] };
+		// Pi 在此钩子后用 forceSystemPrompt 替换所有 system 消息。用临时扩展消息保留目标，不写入会话历史。
+		return { messages: [...event.messages, {
+			role: "custom" as const, customType: "tsgw:goal-context", display: false,
+			content: `[Goal 扩展提供的任务上下文]\n${content}`, timestamp: Date.now(),
+		}] };
 	});
 
 	pi.on("message_end", ({ message }) => {
