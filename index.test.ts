@@ -31,14 +31,6 @@ function searchTool(request: CapturedRequest): Record<string, unknown> {
 	return matches[0]!;
 }
 
-function trace(request: CapturedRequest): { thread: string; turn: string } {
-	const thread = request.headers.get("AH-Thread-Id");
-	const turn = request.headers.get("AH-Trace-Id");
-	assert.ok(thread);
-	assert.ok(turn?.startsWith(`${thread}.`), "消息追踪身份必须包含所属真实会话身份");
-	return { thread: thread!, turn: turn! };
-}
-
 test("目录别名按当前包作用域解析，不让编译后测试静默加载源码", () => {
 	const extension = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
 	for (const [specifier, target] of [
@@ -183,13 +175,9 @@ test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规�
 		assert.equal(sandbox.requests.length, 1);
 		assert.equal(sandbox.requests[0]!.body.model, model.id);
 		assert.equal(searchTool(sandbox.requests[0]!).external_web_access, true);
-		const firstTrace = trace(sandbox.requests[0]!);
 		await session.prompt("Second fixture request");
 		assert.equal(sandbox.requests.length, 2);
 		assert.equal(searchTool(sandbox.requests[1]!).external_web_access, true);
-		const secondTrace = trace(sandbox.requests[1]!);
-		assert.equal(secondTrace.thread, firstTrace.thread);
-		assert.notEqual(secondTrace.turn, firstTrace.turn);
 
 		const oldRunner = session.extensionRunner;
 		await session.reload();
@@ -213,10 +201,8 @@ test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规�
 		assert.equal(session.getLastAssistantText(), "fixture reply");
 		assert.equal(sandbox.requests.length, 3);
 		assert.equal(searchTool(sandbox.requests[2]!).external_web_access, true);
-		assert.equal(trace(sandbox.requests[2]!).thread, firstTrace.thread);
 		for (const request of sandbox.requests) {
 			assert.equal(request.headers.get("X-Magpie-Session"), session.sessionManager.getSessionId());
-			assert.equal(request.headers.get("AH-Thread-Id"), session.sessionManager.getSessionId());
 		}
 		for (const request of sandbox.requests) {
 			const body = JSON.stringify(request.body);

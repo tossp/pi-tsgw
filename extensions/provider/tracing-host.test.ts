@@ -25,21 +25,12 @@ const OTHER_MODEL = {
 	name: "Tracing other",
 };
 
-/** 当前 branch 上最近一条真实用户消息 entry；与 tracing.ts 的公开身份来源一致。 */
-function latestUserEntryId(session: AgentSession): string {
-	const entry = [...session.sessionManager.getBranch()]
-		.reverse()
-		.find(entry => entry.type === "message" && entry.message.role === "user");
-	assert.ok(entry, "当前会话必须存在真实用户消息 entry");
-	return entry.id;
-}
-
 /**
  * 真实 Pi SDK、SessionManager、ModelRuntime 与扩展运行器；只有 HTTP 由 HostSandbox
  * 提供受控 Responses 夹具。追踪实现只注册 registerGatewayTracing，不复制业务逻辑。
  */
 test(
-	"真实宿主：网关追踪头绑定真实会话与用户消息 entry",
+	"真实宿主：网关追踪头绑定真实会话",
 	{ timeout: 60_000 },
 	async () => {
 		const sandbox = new HostSandbox();
@@ -88,9 +79,6 @@ test(
 						models: [OTHER_MODEL],
 					});
 					registerGatewayTracing(pi, TEST_ROOT);
-					pi.on("before_agent_start", () => ({ message: {
-						customType: "synthetic-context", content: "合成附加上下文", display: false,
-					} }));
 				}],
 			});
 			await loader.reload();
@@ -127,7 +115,7 @@ test(
 				return { session, errors };
 			};
 
-			// 1. 两轮真实请求：thread 稳定，trace 分别指向真实的用户消息 entry。
+			// 1. 同一会话多轮请求使用相同的会话 ID。
 			const persistedDir = join(sandbox.root, "sessions");
 			const { session, errors } = await open(
 				SessionManager.create(sandbox.cwd, persistedDir),
@@ -137,18 +125,15 @@ test(
 			const preflight: Record<string, string | null> = {};
 			await session.extensionRunner.emitBeforeProviderHeaders(preflight);
 			assert.deepEqual(preflight, {
-				"AH-Thread-Id": sessionId,
 				"X-Magpie-Session": sessionId,
-			}, "没有用户消息时只能关联会话，不能伪造 trace");
+			});
 
 			// 同名头大小写不敏感，存在即不覆盖（包括显式 null）。
 			const preserved: Record<string, string | null> = {
-				"ah-thread-id": "keep-thread",
 				"X-MAGPIE-SESSION": null,
 			};
 			await session.extensionRunner.emitBeforeProviderHeaders(preserved);
 			assert.deepEqual(preserved, {
-				"ah-thread-id": "keep-thread",
 				"X-MAGPIE-SESSION": null,
 			});
 
@@ -164,36 +149,12 @@ test(
 			await session.prompt("第一轮追踪回归");
 			assert.equal(sandbox.requests.length, 1);
 			const first = sandbox.requests[0]!;
-			const firstUser = latestUserEntryId(session);
-			assert.equal(first.headers.get("AH-Thread-Id"), sessionId);
 			assert.equal(first.headers.get("X-Magpie-Session"), sessionId);
-			assert.equal(first.headers.get("AH-Trace-Id"), `${sessionId}.${firstUser}`);
-
-			// 正常 chat 期间已存在的 trace 头同样不覆盖。
-			await session.extensionRunner.emit({ type: "agent_start" });
-			const preservedTrace: Record<string, string | null> = {
-				"ah-trace-id": "keep-trace",
-			};
-			await session.extensionRunner.emitBeforeProviderHeaders(preservedTrace);
-			assert.deepEqual(preservedTrace, {
-				"ah-trace-id": "keep-trace",
-				"AH-Thread-Id": sessionId,
-				"X-Magpie-Session": sessionId,
-			});
-			await session.extensionRunner.emit({ type: "agent_end", messages: [] });
 
 			await session.prompt("第二轮追踪回归");
 			assert.equal(sandbox.requests.length, 2);
 			const second = sandbox.requests[1]!;
-			const secondUser = latestUserEntryId(session);
-			assert.notEqual(secondUser, firstUser);
-			assert.equal(second.headers.get("AH-Thread-Id"), sessionId);
 			assert.equal(second.headers.get("X-Magpie-Session"), sessionId);
-			assert.equal(second.headers.get("AH-Trace-Id"), `${sessionId}.${secondUser}`);
-			assert.notEqual(
-				second.headers.get("AH-Trace-Id"),
-				first.headers.get("AH-Trace-Id"),
-			);
 			assert.deepEqual(errors, []);
 
 			// 2. reload 保持真实会话 ID；旧运行器 shutdown 后不再补头。
@@ -206,19 +167,10 @@ test(
 			await session.setModel(model());
 			await session.prompt("reload 后追踪回归");
 			const afterReload = sandbox.requests.at(-1)!;
-			assert.equal(afterReload.headers.get("AH-Thread-Id"), sessionId);
 			assert.equal(afterReload.headers.get("X-Magpie-Session"), sessionId);
-			assert.equal(
-				afterReload.headers.get("AH-Trace-Id"),
-				`${sessionId}.${latestUserEntryId(session)}`,
-			);
-			assert.notEqual(
-				afterReload.headers.get("AH-Trace-Id"),
-				second.headers.get("AH-Trace-Id"),
-			);
 			assert.deepEqual(errors, []);
 
-			// 3. 持久文件重新 open：仍是同一个会话身份，新的用户消息使用新的 trace。
+			// 3. 持久文件重新 open：仍是同一个会话身份。
 			const sessionFile = session.sessionFile;
 			assert.ok(sessionFile, "持久会话必须写盘");
 			const reopenedManager = SessionManager.open(sessionFile);
@@ -228,12 +180,7 @@ test(
 				await open(reopenedManager);
 			await resumed.prompt("恢复会话后的追踪回归");
 			const resumedRequest = sandbox.requests.at(-1)!;
-			assert.equal(resumedRequest.headers.get("AH-Thread-Id"), sessionId);
 			assert.equal(resumedRequest.headers.get("X-Magpie-Session"), sessionId);
-			assert.equal(
-				resumedRequest.headers.get("AH-Trace-Id"),
-				`${sessionId}.${latestUserEntryId(resumed)}`,
-			);
 			assert.deepEqual(resumedErrors, []);
 
 			// 4. 两个新会话（其中一个记录 parentSession）身份互不影响。
@@ -251,24 +198,14 @@ test(
 
 			await childA.prompt("子会话 A 追踪回归");
 			const requestA = sandbox.requests.at(-1)!;
-			assert.equal(requestA.headers.get("AH-Thread-Id"), idA);
 			assert.equal(requestA.headers.get("X-Magpie-Session"), idA);
-			assert.equal(
-				requestA.headers.get("AH-Trace-Id"),
-				`${idA}.${latestUserEntryId(childA)}`,
-			);
 
 			await childB.prompt("子会话 B 追踪回归");
 			const requestB = sandbox.requests.at(-1)!;
-			assert.equal(requestB.headers.get("AH-Thread-Id"), idB);
 			assert.equal(requestB.headers.get("X-Magpie-Session"), idB);
-			assert.equal(
-				requestB.headers.get("AH-Trace-Id"),
-				`${idB}.${latestUserEntryId(childB)}`,
-			);
 			assert.deepEqual([...errorsA, ...errorsB], []);
 
-			// 5. 同一条用户消息的传输级重试不得拆出新的 trace。
+			// 5. 传输级重试沿用同一会话。
 			const baseFetch = globalThis.fetch;
 			const attempts: Headers[] = [];
 			let firstAttempt = true;
@@ -293,52 +230,22 @@ test(
 				await childB.prompt("同消息重试追踪回归");
 				assert.equal(attempts.length, 2, "必须发生一次传输级重试");
 				assert.equal(sandbox.requests.length, beforeRetry + 1);
-				const retryTrace = `${idB}.${latestUserEntryId(childB)}`;
 				for (const headers of attempts)
-					assert.equal(headers.get("AH-Trace-Id"), retryTrace);
-				assert.equal(
-					sandbox.requests.at(-1)!.headers.get("AH-Trace-Id"),
-					retryTrace,
-				);
+					assert.equal(headers.get("X-Magpie-Session"), idB);
 			} finally {
 				globalThis.fetch = baseFetch;
 			}
 
-			// 6. 同一run中的steer/follow-up入库后使用各自真实用户消息身份。
-			for (const delivery of ["steer", "followUp"] as const) {
-				const guardedFetch = globalThis.fetch;
-				const observed: { headers: Headers; entryId: string }[] = [];
-				globalThis.fetch = async (input, init) => {
-					const request = new Request(input, init);
-					if (new URL(request.url).pathname === "/v1/responses") {
-						observed.push({ headers: request.headers, entryId: latestUserEntryId(childB) });
-						if (observed.length === 1) await childB[delivery]("合成队列输入");
-					}
-					return guardedFetch(input, init);
-				};
-				try {
-					await childB.prompt("合成队列追踪回归");
-					assert.equal(observed.length, 2);
-					assert.notEqual(observed[0]!.entryId, observed[1]!.entryId);
-					for (const item of observed)
-						assert.equal(item.headers.get("AH-Trace-Id"), `${idB}.${item.entryId}`);
-				} finally { globalThis.fetch = guardedFetch; }
-			}
-
-			// 7. 压缩摘要只关联会话，不伪装成用户消息 trace。
+			// 6. 压缩摘要沿用当前会话。
 			const summaryBefore = sandbox.requests.length;
 			await childA.compact();
-			// split turn 可分别请求历史摘要与本轮前缀摘要，两者都不能借用用户 trace。
 			const summaries = sandbox.requests.slice(summaryBefore);
 			assert.ok(summaries.length > 0);
-			for (const summary of summaries) {
-				assert.equal(summary.headers.get("AH-Thread-Id"), idA);
+			for (const summary of summaries)
 				assert.equal(summary.headers.get("X-Magpie-Session"), idA);
-				assert.equal(summary.headers.get("AH-Trace-Id"), null);
-			}
 			assert.deepEqual([...errorsA, ...errorsB], []);
 
-			// 8. 真实 Completions / Messages 适配器同样收到动态追踪头。
+			// 7. 真实 Completions / Messages 适配器同样收到动态追踪头。
 			for (const [modelId, path] of [
 				["fixture-completions", "/v1/chat/completions"],
 				["fixture-messages", "/v1/messages"],
@@ -375,14 +282,12 @@ test(
 					assert.notEqual(reply.stopReason, "error", `${modelId}: ${reply.errorMessage}`);
 					assert.equal(childA.getLastAssistantText(), "OK");
 					assert.equal(captured.length, 1);
-					assert.equal(captured[0]!.get("AH-Thread-Id"), idA);
 					assert.equal(captured[0]!.get("X-Magpie-Session"), idA);
-					assert.equal(captured[0]!.get("AH-Trace-Id"), `${idA}.${latestUserEntryId(childA)}`);
 				} finally { globalThis.fetch = guardedFetch; }
 			}
 			assert.deepEqual(errorsA, []);
 
-			// 9. 显式 shutdown 后同一运行器不再补头。
+			// 8. 显式 shutdown 后同一运行器不再补头。
 			await childB.extensionRunner.emit({
 				type: "session_shutdown",
 				reason: "quit",

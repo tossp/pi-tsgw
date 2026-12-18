@@ -168,7 +168,7 @@ test("Pi SDK 源码宿主：tsgw_search 委托使用运行时认证与真实 Res
 			assert.equal(host.model?.id, main.id);
 			assert.equal(requests[0]!.body.model, main.id);
 			assert.equal((requests[0]!.body.reasoning as Record<string, unknown>).effort, "high");
-			assert.ok(requests[0]!.headers.has("AH-Thread-Id"));
+			assert.ok(requests[0]!.headers.has("X-Magpie-Session"));
 			const result = await execute();
 			assert.deepEqual(result.structuredContent, { delegate: luna.id, answer: ANSWER, citations: SOURCES, truncated: false });
 			assert.deepEqual(result.details, result.structuredContent);
@@ -201,7 +201,7 @@ test("Pi SDK 源码宿主：tsgw_search 委托使用运行时认证与真实 Res
 			assert.equal((request.body.text as Record<string, unknown>).verbosity, "low", "已执行委托模型专属的 onPayload 操作");
 			assert.equal(request.body.max_output_tokens, 4096);
 			assert.deepEqual(request.body.tools, [{ type: "web_search", search_context_size: "medium", external_web_access: true }]);
-			assert.ok(!request.headers.has("AH-Thread-Id"), "不继承主模型的请求头钩子");
+			assert.ok(!request.headers.has("X-Magpie-Session"), "不继承主模型的请求头钩子");
 			assert.ok(!JSON.stringify(request.body).includes("Private main-model history marker"));
 			assert.ok(!JSON.stringify(request.body).includes("Host-only private context"));
 			assert.equal(request.signal.aborted, false);

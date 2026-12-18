@@ -11,7 +11,7 @@ import { mimoModels, mimoThinking } from "./vendors/mimo.ts";
 // 这些是请求体回归测试，不是网关端点测试。Grok 别名与 gemini-flash
 // 在获得网关路由依据前保留现有兼容策略。
 const levels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
-const root = "https://aih.example.com";
+const root = "https://magpie.example.com";
 function freeze(value: unknown): void {
 	if (value && typeof value === "object") {
 		for (const child of Object.values(value)) freeze(child);

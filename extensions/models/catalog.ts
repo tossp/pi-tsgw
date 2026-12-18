@@ -20,7 +20,7 @@ export const PROVIDER_ID = "tsgw";
  * 中性的占位根地址。通过 settings.json（`"tsgw": { "baseUrl": ... }`）
  * 将扩展指向你的网关；仅在未配置时使用此默认值。
  */
-export const DEFAULT_ROOT = "https://aih.example.com";
+export const DEFAULT_ROOT = "https://magpie.example.com";
 
 /** 规范化网关根地址，包括处理常见的误加 `/v1` 后缀。 */
 export function normalizeRoot(value = DEFAULT_ROOT): string {

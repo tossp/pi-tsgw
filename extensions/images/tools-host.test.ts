@@ -82,7 +82,7 @@ test("Pi SDK 图片工具：显式激活 deferred 工具后不经 codemode 也�
 				assert.equal(req.headers.get("authorization"), `Bearer ${TEST_KEY}`);
 				const body = await req.json() as Record<string, unknown>;
 				imageRequests.push({ path: url.pathname, body, headers: req.headers });
-				assert.equal(req.headers.has("AH-Thread-Id"), false);
+				assert.equal(req.headers.has("X-Magpie-Session"), false);
 				if (mode === "http") return new Response("synthetic failure", { status: 503 });
 				if (mode === "missing-model") return new Response("synthetic model not found", { status: 404 });
 				if (mode === "wait") {

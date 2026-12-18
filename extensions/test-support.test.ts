@@ -24,7 +24,7 @@ type HookName =
 	| "before_provider_headers";
 
 export const STALE_ERROR = "Extension context is stale after runtime replacement";
-export const TEST_ROOT = "https://aih.example.com";
+export const TEST_ROOT = "https://magpie.example.com";
 export const TSGW_SOL = {
 	provider: "tsgw",
 	id: "gpt-6-sol",

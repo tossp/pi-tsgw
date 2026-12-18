@@ -221,7 +221,7 @@ test("Pi SDK 原生图片：真实 SDK 宿主、codemode、目录和取消", { t
 			await activeSession.prompt("验证相同的虚拟 runtime key 可用于聊天。");
 			assert.equal(activeSession.getLastAssistantText(), "fixture reply");
 			assert.equal(sandbox.requests.length, 1);
-			assert.ok(sandbox.requests[0].headers.has("AH-Thread-Id"), "聊天追踪仍然生效");
+			assert.ok(sandbox.requests[0].headers.has("X-Magpie-Session"), "聊天追踪仍然生效");
 		});
 
 		await t.test("两个模型单次 PNG n=1；宿主凭据、headers、payload/response hook 与 raw bytes", async () => {
@@ -263,8 +263,7 @@ test("Pi SDK 原生图片：真实 SDK 宿主、codemode、目录和取消", { t
 				assert.equal(request.headers.get("x-host-transform"), "yes");
 				assert.deepEqual(Object.keys(request.body).sort(), ["background", "model", "moderation", "n", "output_format", "prompt", "quality", "size", "stream"],
 					"图片请求不继承聊天历史、工具或思考参数");
-				assert.equal(request.headers.has("AH-Thread-Id"), false, "原生图片不借用主聊天的追踪头");
-				assert.equal(request.headers.has("AH-Trace-Id"), false);
+				assert.equal(request.headers.has("X-Magpie-Session"), false, "原生图片不借用主聊天的追踪头");
 				assert.equal(result.usage?.input, 3);
 				assert.equal(result.usage?.output, 4);
 				assert.equal(result.usage?.totalTokens, 7);

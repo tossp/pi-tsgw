@@ -22,7 +22,7 @@ import { openaiImageModels, openaiModels } from "./vendors/openai.ts";
 import { typesafeClassifierModels } from "./vendors/typesafe.ts";
 import { qwenModels } from "./vendors/qwen.ts";
 
-const ROOT = "https://aih.example.com";
+const ROOT = "https://magpie.example.com";
 
 function testCatalogConcatenation(): void {
 	const models = modelsForRoot(ROOT);

@@ -28,7 +28,7 @@ const levels = [
 	"xhigh",
 	"max",
 ] as const satisfies readonly ThinkingLevel[];
-const root = "https://aih.example.com";
+const root = "https://magpie.example.com";
 
 function freeze(value: unknown): void {
 	if (value && typeof value === "object") {
