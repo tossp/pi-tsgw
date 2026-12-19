@@ -1,42 +1,18 @@
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import type { Api, Model, Usage } from "@earendil-works/pi-ai";
-import type {
-	ExtensionAPI, ExtensionContext, MessageEndEventResult, ToolCallEvent, ToolCallEventResult, ToolResultEvent, ToolResultEventResult,
-} from "@earendil-works/pi-coding-agent";
+import type { Usage } from "@earendil-works/pi-ai";
+import type { ExtensionAPI, MessageEndEventResult, ToolCallEventResult, ToolResultEvent, ToolResultEventResult } from "@earendil-works/pi-coding-agent";
 import { isPlainObject } from "#tsgw/models/_tools";
-import {
-	buildDelegationCandidates, buildDelegationContext, buildDelegationGuide,
-	type DelegationCandidate,
-} from "./policy.ts";
-import type { DelegationFailureKind } from "./failure.ts";
-import { abortable, selectInStages, type SelectionError, type SelectionSource } from "./selection-race.ts";
-import { DELEGATION_KNOWLEDGE, DELEGATION_MODEL_SCORES } from "./knowledge.ts";
+import { SELECTION_TIMEOUT_MS, selectTaskModel, type Decision } from "./select-task.ts";
 
-const TIMEOUT_MS = 15_000;
-const MAX_CONTEXT_BYTES = 28 * 1024;
 const GUIDANCE = "新建子代理时，直接调用 Agent，写清任务、必要事实、输入与工具条件、关键难点、验收标准和约束。" +
 	"用户指定模型或固定审阅组合时按要求显式传 model；否则省略 model，由 TSGW 自动补入模型与思考档位。" +
 	"resume 沿用原模型与已有选型。";
 
-type Decision = {
-	status: "selected" | "blocked";
-	chatModel?: string;
-	chatModels?: string[];
-	selectionErrors?: SelectionError[];
-	selectionSource?: SelectionSource;
-	model?: string;
-	kind?: string;
-	reason?: string;
-	failureKind?: DelegationFailureKind;
-	selectionGuide?: string;
-	durationMs: number;
-};
 interface Attempt {
+	started: number;
 	controller: AbortController;
 	completion: Promise<Decision>;
 	decision?: Decision;
 	usage?: Usage;
-	candidates?: DelegationCandidate[];
 }
 
 function selectionErrorsText(decision: Decision): string {
@@ -114,91 +90,37 @@ export function registerDelegation(pi: ExtensionAPI): void {
 		else return { systemPrompt: `${event.systemPrompt}\n\n${GUIDANCE}` };
 	});
 
-	async function select(event: ToolCallEvent, ctx: ExtensionContext, attempt: Attempt): Promise<Decision> {
-		const started = Date.now();
-		const blocked = (reason: string, failureKind: DelegationFailureKind): Decision =>
-			({ status: "blocked", reason, failureKind, durationMs: Date.now() - started });
-		const registry = ctx.modelRegistry;
-		const caller = ctx.signal;
-		const cancellation = AbortSignal.any([lifecycle.signal, attempt.controller.signal, ...(caller ? [caller] : [])]);
-		const timeout = AbortSignal.timeout(TIMEOUT_MS);
-		const signal = AbortSignal.any([cancellation, timeout]);
-		const input: Record<string, unknown> = event.input;
-		const task = {
-			prompt: typeof input.prompt === "string" ? input.prompt : "",
-			...(typeof input.description === "string" ? { description: input.description } : {}),
-			...(typeof input.subagent_type === "string" ? { subagent_type: input.subagent_type } : {}),
-			...(Array.isArray(input.input_files) && input.input_files.every(path => typeof path === "string") ?
-				{ input_files: [...input.input_files] as string[] } : {}),
-			...(typeof input.run_in_background === "boolean" ? { run_in_background: input.run_in_background } : {}),
-		};
-		const chatModelIds: string[] = [];
-		const selectionErrors: SelectionError[] = [];
-		const failure = (reason: string, kind: DelegationFailureKind, guidance?: string): Decision => {
-			return { ...blocked(reason, kind),
-				...(chatModelIds.length ? { chatModel: chatModelIds[0], chatModels: [...chatModelIds] } : {}),
-				...(selectionErrors.length ? { selectionErrors: [...selectionErrors] } : {}),
-				...(kind === "cancelled" ? {} : { selectionGuide: guidance ?? buildDelegationGuide(attempt.candidates) }) };
-		};
-		try {
-			signal.throwIfAborted();
-			if (!task.prompt.trim()) return failure("任务提示词为空。", "invalid_input", "请补充任务正文后再派遣。");
-			if (typeof registry.getAvailableOfType !== "function")
-				return failure("当前宿主不支持查询选型模型目录。", "unsupported");
-			let models: readonly Model<Api>[] = [];
-			const candidates = async (): Promise<DelegationCandidate[]> => {
-				attempt.candidates = undefined;
-				models = await abortable(registry.getAvailableOfType("chat", "tsgw", { signal }), signal);
-				const available = buildDelegationCandidates(DELEGATION_KNOWLEDGE, models, getSupportedThinkingLevels,
-					ctx.scopedModels, DELEGATION_MODEL_SCORES);
-				attempt.candidates = available;
-				return available;
-			};
-			const available = await candidates();
-			if (!available.length) return failure("没有符合选型规则和当前目录/会话范围的聊天模型。", "unavailable");
-			const context = buildDelegationContext(task, available);
-			if (Buffer.byteLength(JSON.stringify(context), "utf8") > MAX_CONTEXT_BYTES)
-				return failure("选型材料超过 28 KiB，请精简提示词或显式指定模型；未截断任务。", "invalid_input");
-			const result = await selectInStages(registry, context, available, {
-				models, signal, deadlineMs: started + TIMEOUT_MS,
-				onStart: source => { chatModelIds.push(source.model); },
-				onUsage: usage => { attempt.usage = addUsage(attempt.usage, usage); },
-				onError: error => { selectionErrors.push(error); },
-			});
-			if ("failure" in result) return failure(result.failure.reason, result.failure.failureKind);
-			const { selected, kind, source } = result.winner;
-			// 分类过程中目录可能刷新；必须再次校验，不能静默选另一个模型。
-			const current = await candidates();
-			signal.throwIfAborted();
-			if (!current.some(candidate => candidate.model === selected.model))
-				return failure("选定模型或思考档位已不在当前可用候选中。", "model_unavailable");
-			return { status: "selected", model: selected.model,
-				selectionSource: source,
-				...(chatModelIds.length ? { chatModel: chatModelIds[0], chatModels: [...chatModelIds] } : {}),
-				...(selectionErrors.length ? { selectionErrors: [...selectionErrors] } : {}),
-				...(kind ? { kind } : {}), durationMs: Date.now() - started };
-		} catch {
-			if (cancellation.aborted) return failure("分类选型已取消（调用或会话已结束）。", "cancelled");
-			if (timeout.aborted) return failure("分类选型超时（15 秒上限）。", "timeout");
-			return failure("分类选型失败（原因未明），请检查目录与宿主认证。", "unknown");
-		}
-	}
-
 	pi.on("tool_call", async (event, ctx): Promise<ToolCallEventResult | undefined> => {
 		if (event.toolName !== "Agent" || supplied(event.input.resume) || supplied(event.input.model)) return;
 		if (!active || !hasAgent(pi)) return;
 		const caller = ctx.signal;
 		let attempt = attempts.get(event.toolCallId);
 		if (!attempt) {
-			attempt = { controller: new AbortController(), completion: Promise.resolve({ status: "blocked", durationMs: 0 }) };
+			attempt = { started: Date.now(), controller: new AbortController(), completion: Promise.resolve({ status: "blocked", durationMs: 0 }) };
 			attempts.set(event.toolCallId, attempt);
-			attempt.completion = select(event, ctx, attempt);
+			const input: Record<string, unknown> = event.input;
+			const task = {
+				prompt: typeof input.prompt === "string" ? input.prompt : "",
+				...(typeof input.description === "string" ? { description: input.description } : {}),
+				...(typeof input.subagent_type === "string" ? { subagent_type: input.subagent_type } : {}),
+				...(Array.isArray(input.input_files) && input.input_files.every(path => typeof path === "string") ?
+					{ input_files: [...input.input_files] as string[] } : {}),
+				...(typeof input.run_in_background === "boolean" ? { run_in_background: input.run_in_background } : {}),
+			};
+			const cancellation = AbortSignal.any([lifecycle.signal, attempt.controller.signal, ...(caller ? [caller] : [])]);
+			const current = attempt;
+			attempt.completion = selectTaskModel(task, ctx, cancellation, usage => {
+				current.usage = addUsage(current.usage, usage);
+			}, current.started);
 		}
 		let decision = await attempt.completion;
 		if (!active || attempt.controller.signal.aborted || caller?.aborted)
 			decision = { ...decision, status: "blocked", model: undefined, selectionSource: undefined,
 				failureKind: "cancelled", selectionGuide: undefined,
 				reason: "分类选型已取消（调用或会话已结束）。" };
+		else if (decision.status === "selected" && Date.now() >= attempt.started + SELECTION_TIMEOUT_MS)
+			decision = { ...decision, status: "blocked", model: undefined, selectionSource: undefined,
+				failureKind: "timeout", reason: "分类选型超时（15 秒上限）。" };
 		attempt.decision = decision;
 		if (decision.status !== "selected" || !decision.model)
 			return { block: true, reason: failureText(decision) };

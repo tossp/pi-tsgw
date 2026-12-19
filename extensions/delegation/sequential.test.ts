@@ -157,6 +157,22 @@ test("真实触发 7 秒 AbortSignal 后切换；混元忽略 signal 的迟到�
 	}
 });
 
+test("最终复核跨过总截止时不应用选型，也不追加请求", async t => {
+	let now = 0, reads = 0;
+	t.mock.method(Date, "now", () => now);
+	const { pi, registry, ctx, event } = await harness();
+	registry.getAvailableOfType = async () => {
+		if (++reads === 2) now = 16_000;
+		return [...registry.models];
+	};
+	const result = await pi.emit("tool_call", event, ctx);
+	assert.equal(result.block, true);
+	assert.match(result.reason, /超时/);
+	assert.equal((event.input as AnyRecord).model, undefined);
+	assertStartOrder(registry, ["hy4-flash"]);
+	await pi.emit("session_shutdown", { type: "session_shutdown" });
+});
+
 test("整体取消时不启动后备；忽略 signal 的迟到混元成功不可采纳", async () => {
 	const controller = new AbortController();
 	const { pi, registry, ctx, event } = await harness(new Registry(), { signal: controller.signal });

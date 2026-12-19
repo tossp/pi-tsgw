@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join } from "node:path";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { HostSandbox } from "#tsgw/host-test-support.test";
 import { Type } from "typebox";
@@ -152,7 +152,7 @@ test("自然语言确认创建后首次保存失败不再调模型或执行工�
 	} finally { f.session.dispose(); box.restore(); }
 });
 
-test("验收申请后运行新的工具，旧证据不能直接批准", async () => {
+test("验收后修改实现，即使决策返回合法 completed 也不能用旧证据批准", async () => {
 	const box = new HostSandbox();
 	const f = await setup(box);
 	try {
@@ -163,12 +163,23 @@ test("验收申请后运行新的工具，旧证据不能直接批准", async ()
 				const result = f.session.sessionManager.getEntries().find(e => e.type === "message" && e.message.role === "toolResult");
 				return reply([call("goal_update", { action: "review", note: "检查通过", evidence: [result?.id ?? ""] })], { stopReason: "toolUse" });
 			},
-			reply([call("fixture", {})], { stopReason: "toolUse" }), reply("其他操作"),
+			reply([call("write", { path: join(box.cwd, "implementation.txt"), content: "修订后" })], { stopReason: "toolUse" }), reply("已修改"),
 		]);
 		assert.equal((await f.run())?.status, "review");
-		await f.session.prompt("执行其他操作");
+		await f.session.prompt("修改实现");
+		assert.equal(await readFile(join(box.cwd, "implementation.txt"), "utf8"), "修订后");
+		// 仅在隔离测试里把决策建议交给现有审批入口，生产仍由用户审批。
+		const { chooseWithChat } = await import("#tsgw/decision/choices");
+		const registry = { streamSimple: () => ({ result: async () => ({
+			stopReason: "stop", content: [{ type: "text", text: '{"decision":"completed"}' }],
+		}) }) } as unknown as Parameters<typeof chooseWithChat>[0];
+		const verdict = await chooseWithChat(registry, { ...f.session.model!, api: "openai-responses" }, {
+			state: { changedAfterTest: true }, questions: { decision: { type: "choice", instructions: "判断是否完成",
+				criteria: { completed: "完成", continue: "继续验证" } } },
+		}, { name: "review_test", instructions: "按证据判断", signal: new AbortController().signal, timeoutMs: 1000, onUsage() {} });
+		assert.equal(verdict?.decision, "completed");
 		const panel = await f.openPanel();
-		assert.match(panel.act("approve").error, /重新核实/);
+		if (verdict?.decision === "completed") assert.match(panel.act("approve").error, /重新核实/);
 		assert.equal(f.latest()?.status, "review");
 		await panel.close();
 	} finally { f.session.dispose(); box.restore(); }
@@ -286,7 +297,8 @@ for (const name of ["明确下一步只追加一次", "混合调用不得写入"
 				assert.equal(g.status, "blocked", g.note);
 				assert.equal(effects(), 0);
 			}
-			assert.equal(requests, name === "明确下一步只追加一次" ? 3 : name === "等待用户验收" ? 2 : 1);
+			if (name === "等待用户验收") assert.equal(requests, 2);
+			else assert.equal(requests, name === "明确下一步只追加一次" ? 3 : 1);
 			if (name === "无关对话不接管目标") {
 				await session.prompt("解释另一个问题");
 				assert.equal(requests, 2);

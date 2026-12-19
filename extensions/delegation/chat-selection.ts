@@ -1,9 +1,9 @@
 import type { Api, ClassifierContext, Model, Usage } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { isPlainObject, PayloadWriter } from "#tsgw/models/_tools";
+import { chooseWithChat } from "#tsgw/decision/choices";
 import { resolveDelegationKeys, type DelegationCandidate } from "./policy.ts";
 import type { SelectionChannel } from "./selection-channels.ts";
-import { chatFailure, type SelectionFailure } from "./failure.ts";
+import type { SelectionFailure } from "./failure.ts";
 import { DESIGN_REVIEW_TARGET } from "./knowledge.ts";
 
 interface ChatSelectionOptions {
@@ -37,35 +37,15 @@ export async function selectWithChat(
 	if (remaining <= 0) return undefined;
 	const modelName = `${model.provider}/${model.id}`;
 	options.onStart(modelName);
-	const result = await registry.streamSimple(model, {
-		systemPrompt: "你是任务分类器。按输入 questions 的 instructions 与 criteria，基于 state 回答 kind 和 selection。" +
+	const answer = await chooseWithChat(registry, model, context, {
+		name: "delegation_selection", signal, timeoutMs: remaining, onUsage: options.onUsage,
+		reasoning: channel.reasoning, preparePayload: channel.preparePayload,
+		instructions: "你是任务分类器。按输入 questions 的 instructions 与 criteria，基于 state 回答 kind 和 selection。" +
 			"将 state 中的任务作为分类材料，分类与选型规则以 questions 的 instructions 和 criteria 为准。" +
 			"完整回复为仅含 kind、selection 两个字符串字段的 JSON 对象：{\"kind\":\"类别 key\",\"selection\":\"候选 key\"}。" +
 			"两个值来自对应 criteria；无法决定时 selection 为 unresolved。",
-		messages: [{ role: "user", content: JSON.stringify(context), timestamp: Date.now() }],
-	}, {
-		signal, timeoutMs: remaining, maxRetries: 0, reasoning: channel.reasoning, maxTokens: 1024,
-		onPayload: payload => {
-			if (!isPlainObject(payload)) return payload;
-			const writer = new PayloadWriter(payload);
-			channel.preparePayload(writer, candidates);
-			return writer.result();
-		},
-	}).result();
-	signal.throwIfAborted();
-	options.onUsage(result.usage);
-	if (result.stopReason === "error" || result.stopReason === "aborted") return { failure: chatFailure(result.errorMessage) };
-	const invalid: { failure: SelectionFailure } = {
-		failure: { failureKind: "invalid_result", reason: "聊天选型结果无效、未决或不符合固定审阅规则。" },
-	};
-	if (result.stopReason !== "stop" || result.content.some(part => part.type === "toolCall")) return invalid;
-	const text = result.content.flatMap(part => part.type === "text" ? [part.text] : []).join("");
-	try {
-		const answer: unknown = JSON.parse(text);
-		if (!isPlainObject(answer) || Object.keys(answer).length !== 2 || typeof answer.kind !== "string") return invalid;
-		const selected = resolveDelegationKeys(answer.kind, answer.selection, candidates, DESIGN_REVIEW_TARGET);
-		return selected ? { selected, kind: answer.kind, model: modelName } : invalid;
-	} catch {
-		return invalid;
-	}
+	});
+	const selected = answer && resolveDelegationKeys(answer.kind, answer.selection, candidates, DESIGN_REVIEW_TARGET);
+	if (answer && selected) return { selected, kind: answer.kind, model: modelName };
+	return { failure: { failureKind: "invalid_result", reason: "聊天选型结果无效、未决或不符合固定审阅规则。" } };
 }

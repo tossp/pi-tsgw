@@ -55,6 +55,7 @@ export async function selectInStages(
 				},
 			}), signal);
 			signal.throwIfAborted();
+			if (Date.now() >= deadlineMs) throw new Error("Request timed out");
 			if (result && !("failure" in result))
 				return { selected: result.selected, kind: result.kind, source: { type: "chat", model: result.model } } satisfies SelectionWinner;
 			failure = result?.failure;
