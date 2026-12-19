@@ -32,7 +32,7 @@ pi install npm:pi-tsgw
 
 插件默认在指向已配置网关的 `tsgw` 聊天请求中用 `X-Magpie-Session` 传递宿主会话 ID，保留调用方已有同名头。可在 `settings.json` 的 `tsgw` 中设置 `"traceHeaders": false` 关闭插件补头，但不禁用宿主原生会话头或网关侧记录；网关已开启对话记录时，会话标识可能使其归集并保存对话。
 
-在持久主会话中输入 `/goal` 打开目标面板，或用 `/goal 目标正文` 直接开始。目标可自动续跑并产生额外用量，快捷创建默认不设预算。面板可设置主会话 Token 预算和「完成前需要我确认」。新目标默认允许模型依据证据完成，旧目标保留人工验收。关闭面板不会暂停任务。也可以在对话中查询、暂停、恢复或取消目标。恢复需确认并先只读核查，重载或异常退出不会自动续跑。工具白名单请将 `goal_create`、`goal_update` 替换为 `goal_get`、`goal_set`。操作说明见[长期开发目标技能](skills/tsgw-goal/SKILL.md)。
+在持久主会话输入 `/goal` 打开面板，`/goal 目标正文` 开启，`/goal off` 关闭。自动续跑需要支持 `tsgw/v1/session-activity` 和 `tsgw/v1/session-stop` 的 tsgw-agent 及可用的 `gemini-decision-2`。主运行正常停止且无后台工作时，目标和近期会话材料会发送给分类模型，产生额外调用。判断停止后先关闭再请求总结。重载默认关闭。`goal_set` 改用 `enabled` 与可选的 `objective`，不再接受预算、进度或证据参数。详见[目标技能](skills/tsgw-goal/SKILL.md)。
 
 `/insagent` 显式安装标准子代理：覆盖当前定义，删除已退出清单的 `tsgw-*.md`，在代理目录的 `settings.json` 中启用 Agent 并停用 Pi Web 内置代理，最后自动重载当前会话；其他自定义代理和无关设置保留。
 
