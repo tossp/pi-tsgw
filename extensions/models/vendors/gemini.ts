@@ -2,6 +2,13 @@ import type { ChatModelConfig as ProviderModelConfig } from "../_tools.ts";
 import { type PayloadWriter, type ThinkingApplier, type ThinkingLevel } from "../_tools.ts";
 import { OPENAI_COMPLETIONS_COMPAT } from "./_protocols.ts";
 
+// https://ai.google.dev/gemini-api/docs/models/gemini-decision-2
+// https://ai.google.dev/gemini-api/docs/pricing#gemini-decision-2 标准输入美元/百万 Token。
+export const geminiDecision = {
+	id: "gemini-decision-2", name: "Gemini Decision 2", contextWindow: 262_144,
+	cost: { input: 0.1, output: 0, cacheRead: 0, cacheWrite: 0 },
+};
+
 /**
  * Google Gemini 系列（原生 Google 协议；3.5 Flash-Lite 使用网关 Completions 路由）。
  * 官方文档：https://ai.google.dev/gemini-api/docs

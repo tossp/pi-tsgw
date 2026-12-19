@@ -2,6 +2,14 @@ import type { ProviderModelConfig as AnyModelConfig } from "@earendil-works/pi-c
 import type { ChatModelConfig as ProviderModelConfig } from "../_tools.ts";
 import { type PayloadWriter, type ThinkingApplier } from "../_tools.ts";
 
+// Pi 1.10.0 pi-ai/providers/data/opencode-go.json 的决策型号及分档参考价。
+// 采用该目录的 922K 窗口，低于喜鹊部分渠道标注的 1050K；不套用 Luna 聊天输出价。
+export const lunaDecision = {
+	id: "gpt-6-luna-decision", name: "GPT-6 Luna Decision", contextWindow: 922_000,
+	cost: { input: 0.1, output: 0, cacheRead: 0.01, cacheWrite: 0.125,
+		tiers: [{ inputTokensAbove: 272_000, input: 0.2, output: 0, cacheRead: 0.02, cacheWrite: 0.25 }] },
+};
+
 /**
  * OpenAI GPT 系列（Responses 协议）。
  * 官方文档：https://platform.openai.com/docs/models

@@ -1,6 +1,7 @@
 import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 import { effectiveModelsForGateway, type ModelFilter } from "#tsgw/models/catalog";
 import { DEFAULT_GATEWAY_MODEL_CACHE_TTL_MS } from "#tsgw/models/gateway-catalog";
+import { sameIds } from "#tsgw/models/gateway-model-list";
 import { getGatewayCatalogRegistry } from "#tsgw/models/gateway-catalog-shared";
 import {
 	catalogCancelledError,
@@ -56,7 +57,8 @@ export function createCatalogState(options: {
 
 	const apply = (entry: GatewayCatalogSnapshot): void => {
 		snapshot = entry;
-		models = effectiveModelsForGateway(root, filter, new Set(entry.ids), imagesEnabled, classifiersEnabled);
+		models = effectiveModelsForGateway(root, filter, new Set(entry.ids), imagesEnabled, classifiersEnabled,
+			entry.decisionIds && new Set(entry.decisionIds));
 		status = { count: models.length, source: entry.source, storedAt: entry.storedAt, loading: waiting.size > 0 };
 	};
 	if (options.initialKey) {
@@ -91,7 +93,7 @@ export function createCatalogState(options: {
 		matches(entry?: GatewayCatalogSnapshot): boolean {
 			const current = snapshot;
 			return !!entry && !!current && entry.storedAt === current.storedAt && entry.magpie === current.magpie &&
-				entry.ids.length === current.ids.length && entry.ids.every((id, index) => id === current.ids[index]);
+				sameIds(entry.ids, current.ids) && sameIds(entry.decisionIds, current.decisionIds);
 		},
 		recoverUsing(run: (signal: AbortSignal) => Promise<GatewayCatalogOutcome>, signal?: AbortSignal) {
 			if (!service) return Promise.reject(catalogCancelledError());
@@ -121,7 +123,7 @@ export function createCatalogState(options: {
 		summary(minimumStoredAt = 0): CatalogSummary | undefined {
 			if (!snapshot) return undefined;
 			const result = service?.summary(minimumStoredAt, snapshot);
-			return result?.storedAt === snapshot.storedAt && result.count === snapshot.ids.length ? result : undefined;
+			return result?.storedAt === snapshot.storedAt && result.count === snapshot.ids.length + (snapshot.decisionIds?.length ?? 0) ? result : undefined;
 		},
 		async refresh(context: CatalogRefreshContext): Promise<ProviderModelConfig[]> {
 			context.signal?.throwIfAborted();

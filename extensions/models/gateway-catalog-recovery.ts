@@ -1,3 +1,4 @@
+import { copyModelList } from "./gateway-model-list.ts";
 import type { GatewayCatalogOutcome } from "./gateway-catalog-service.ts";
 
 export const CATALOG_RECOVERY_WINDOW_MS = 60_000;
@@ -111,7 +112,7 @@ export function createGatewayCatalogRecovery(options: { state?: GatewayCatalogRe
 				round.promise.then(
 					outcome => {
 						if (finish()) resolve({ ...outcome, ...(outcome.snapshot ? {
-							snapshot: { ...outcome.snapshot, ids: [...outcome.snapshot.ids] },
+							snapshot: { ...outcome.snapshot, ...copyModelList(outcome.snapshot) },
 						} : {}) });
 					},
 					error => { if (finish()) reject(error); },

@@ -1,3 +1,4 @@
+import { copyModelList } from "./gateway-model-list.ts";
 import { resolve } from "node:path";
 import { createGatewayCatalogRecovery } from "./gateway-catalog-recovery.ts";
 import { getGatewayCatalogRegistry, type GatewayCatalogState, type CatalogFetchTask as FetchTask } from "./gateway-catalog-shared.ts";
@@ -28,7 +29,7 @@ export function catalogCancelledError(): Error {
 	return error;
 }
 
-const copy = (entry: GatewayCatalogSnapshot): GatewayCatalogSnapshot => ({ ...entry, ids: [...entry.ids] });
+const copy = (entry: GatewayCatalogSnapshot): GatewayCatalogSnapshot => ({ ...entry, ...copyModelList(entry) });
 const fresh = (entry: ModelCacheEntry): boolean =>
 	Math.max(0, Date.now() - entry.storedAt) < DEFAULT_GATEWAY_MODEL_CACHE_TTL_MS;
 
@@ -78,8 +79,7 @@ function createService(root: string, cacheFilePath: string, state: GatewayCatalo
 		check(key);
 		const local = getCachedGatewayModelIds(root, key, { cacheFilePath });
 		if (local && (!state.snapshot || local.storedAt > state.snapshot.storedAt)) {
-			state.snapshot = { ids: [...local.ids], storedAt: local.storedAt, source: "cache",
-				...(local.magpie ? { magpie: local.magpie } : {}) };
+			state.snapshot = { ...copyModelList(local), storedAt: local.storedAt, source: "cache" };
 			changed();
 		}
 		return state.snapshot ? copy(state.snapshot) : undefined;
@@ -105,7 +105,7 @@ function createService(root: string, cacheFilePath: string, state: GatewayCatalo
 		refreshKind: () => state.task && !state.task.controller.signal.aborted ? (state.task.force ? "force" : "normal") : undefined,
 		summary(minimumStoredAt = 0, applied = state.snapshot) {
 			if (!state.valid || !applied) return undefined;
-			const result = readGatewayModelCacheSummary(cacheFilePath, minimumStoredAt, scope, applied.ids);
+			const result = readGatewayModelCacheSummary(cacheFilePath, minimumStoredAt, scope, applied.ids, applied.decisionIds);
 			return result?.storedAt === applied.storedAt ? result : undefined;
 		},
 		invalidate() {
@@ -173,8 +173,7 @@ function createService(root: string, cacheFilePath: string, state: GatewayCatalo
 					return currentOutcome(true, false, true, code !== 401 && code !== 403);
 				}
 				if (!state.snapshot || result.storedAt >= state.snapshot.storedAt) {
-					state.snapshot = { ids: [...result.ids], storedAt: result.storedAt, source: result.cached ? "cache" : "network",
-						...(result.magpie ? { magpie: result.magpie } : {}) };
+					state.snapshot = { ...copyModelList(result), storedAt: result.storedAt, source: result.cached ? "cache" : "network" };
 					changed();
 				}
 				return currentOutcome(true, !result.cached);

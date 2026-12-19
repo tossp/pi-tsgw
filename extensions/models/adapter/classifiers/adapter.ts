@@ -5,6 +5,8 @@ import type {
 	ProviderClassifier,
 } from "@earendil-works/pi-ai";
 import { TYPESAFE_CLASSIFIER_API as CLASSIFIER_API, TYPESAFE_CLASSIFIER_MODEL_IDS as CLASSIFIER_MODEL_IDS } from "#tsgw/models/vendors/typesafe";
+import { validChoices } from "#tsgw/decision/choices";
+import { decisionModels } from "#tsgw/models/catalog";
 
 type Classify = ProviderClassifier["classify"];
 
@@ -34,7 +36,7 @@ function nativeClassify(): Promise<Classify | undefined> {
 
 function supported(model: ClassifierModel<ClassifierApi>): boolean {
 	return model.type === "classifier" && model.api === CLASSIFIER_API &&
-		CLASSIFIER_MODEL_IDS.some((id) => id === model.id);
+		(CLASSIFIER_MODEL_IDS.some(id => id === model.id) || decisionModels.some(spec => spec.id === model.id));
 }
 
 function errorResult(
@@ -90,6 +92,7 @@ export const classify: ProviderClassifier["classify"] = async (model, context, o
 	if (options?.signal?.aborted) return errorResult(model, CANCELLED, true);
 	if (!supported(model)) return errorResult(model, UNSUPPORTED_MODEL);
 
+	const deadline = options?.timeoutMs === undefined ? Infinity : Date.now() + options.timeoutMs;
 	let implementation: Classify | undefined;
 	try {
 		implementation = await nativeClassify();
@@ -99,10 +102,20 @@ export const classify: ProviderClassifier["classify"] = async (model, context, o
 	if (!implementation) return errorResult(model, MISSING_IMPLEMENTATION);
 
 	try {
-		const result = await implementation(model, context, { ...options, maxRetries: 0 });
-		if (result.stopReason !== "error" && result.stopReason !== "aborted") return result;
+		if (options?.signal?.aborted) return errorResult(model, CANCELLED, true);
+		const remaining = deadline - Date.now();
+		if (remaining <= 0) return errorResult(model, "分类请求超时。");
+		const result = await implementation(model, context, { ...options, maxRetries: 0,
+			...(Number.isFinite(remaining) ? { timeoutMs: remaining } : {}) });
 		const aborted = result.stopReason === "aborted" || options?.signal?.aborted === true;
-		return { ...result, stopReason: aborted ? "aborted" : "error", errorMessage: safeErrorMessage(result.errorMessage, aborted) };
+		if (aborted || Date.now() >= deadline)
+			return { ...result, answers: {}, stopReason: aborted ? "aborted" : "error",
+				errorMessage: aborted ? CANCELLED : "分类请求超时。" };
+		if (result.stopReason === "stop") {
+			if (validChoices(context, result)) return result;
+			return { ...result, answers: {}, stopReason: "error", errorMessage: "分类服务返回了无效响应。" };
+		}
+		return { ...result, answers: {}, stopReason: "error", errorMessage: safeErrorMessage(result.errorMessage, false) };
 	} catch (error) {
 		if (options?.signal?.aborted) return errorResult(model, CANCELLED, true);
 		const message = error instanceof Error ? error.message : "";

@@ -278,6 +278,25 @@ await test("取消：预取消不发请求，进行中取消映射为 aborted；
 	}
 });
 
+await test("原生适配器忽略中止或超时后迟到的成功答案无效，保留用量", async t => {
+	let now = 100;
+	t.mock.method(Date, "now", () => now);
+	for (const cancel of [false, true]) {
+		const caller = new AbortController();
+		const h = mockFetch(() => {
+			if (cancel) caller.abort();
+			else now += 25;
+			return jsonResponse(reply());
+		});
+		const result = await classify(model(), context(), { apiKey: KEY, fetch: h.fetch, timeoutMs: 5, signal: caller.signal });
+		assert.equal(h.calls.length, 1);
+		assert.equal(result.stopReason, cancel ? "aborted" : "error");
+		assert.match(result.errorMessage ?? "", cancel ? /取消/ : /超时/);
+		assert.deepEqual(result.answers, {});
+		assert.equal(result.usage?.totalTokens, 150);
+	}
+});
+
 await test("HTTP 500 始终恰好一次；上游正文和凭据不进入安全 error", async () => {
 	for (const maxRetries of [undefined, 9]) {
 		const h = mockFetch(() => new Response(`${KEY} ${PROMPT} https://private.example/raw`, { status: 500 }));
@@ -335,6 +354,20 @@ await test("不支持图片；无效模型返回中文安全错误且不发请�
 	assert.equal(invalidResult.stopReason, "error");
 	assert.match(invalidResult.errorMessage ?? "", /不支持/);
 	assert.equal(invalidFetch.calls.length, 0);
+});
+
+await test("原生选择题拒绝越界、未知选项及不完整概率，保留用量", async () => {
+	for (const patch of [{ choice: "unknown" }, { confidence: 1.1 }, { probabilities: { approval: 1 } },
+		{ probabilities: { approval: 1.2, correction: -0.2 } }, { probabilities: { approval: 1, other: 0 } }]) {
+		const body = reply();
+		Object.assign(body.answers.category, patch);
+		const h = mockFetch(() => jsonResponse(body));
+		const result = await classify(model(), context(), { apiKey: KEY, fetch: h.fetch });
+		assert.equal(h.calls.length, 1);
+		assert.equal(result.stopReason, "error");
+		assert.deepEqual(result.answers, {});
+		assert.equal(result.usage?.totalTokens, body.usage.input_tokens + body.usage.output_tokens);
+	}
 });
 
 await test("响应畸形仍保留已报告 usage；网络异常不泄漏原始消息", async () => {

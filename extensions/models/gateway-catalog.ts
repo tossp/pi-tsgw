@@ -7,7 +7,9 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { parseGatewayModelList } from "./gateway-model-list.ts";
+import { VERSION } from "@earendil-works/pi-coding-agent";
+import { supportsClassifierModels } from "./capabilities.ts";
+import { copyModelList, sameIds, parseGatewayModelList, type GatewayModelList } from "./gateway-model-list.ts";
 import { getGatewayCatalogRegistry } from "./gateway-catalog-shared.ts";
 
 export const DEFAULT_GATEWAY_MODEL_TIMEOUT_MS = 5_000;
@@ -41,7 +43,7 @@ export interface GetGatewayModelIdsOptions extends FetchGatewayModelIdsOptions {
 }
 
 export type FetchGatewayModelIdsResult =
-	| { ok: true; ids: string[]; magpie?: true }
+	| ({ ok: true } & GatewayModelList)
 	| {
 			ok: false;
 			reason: GatewayModelFailureReason;
@@ -50,10 +52,8 @@ export type FetchGatewayModelIdsResult =
 	  };
 
 /** 网关仅提供可选模型 ID；规格与使用策略由本地目录定义，其余字段只辅助缓存和附加能力。 */
-export interface ModelCacheEntry {
-	ids: string[];
+export interface ModelCacheEntry extends GatewayModelList {
 	storedAt: number;
-	magpie?: true;
 }
 
 export interface ModelCache {
@@ -62,10 +62,8 @@ export interface ModelCache {
 	isFresh(now?: number): boolean;
 }
 
-export interface LoadedGatewayModelCache {
-	ids: string[];
+export interface LoadedGatewayModelCache extends GatewayModelList {
 	fresh: boolean;
-	magpie?: true;
 }
 
 export type CachedGatewayModelIds = ModelCacheEntry & { fresh: boolean };
@@ -79,6 +77,7 @@ export type GetGatewayModelIdsResult =
 	| {
 			ok: true;
 			ids: string[];
+			decisionIds?: string[];
 			cached: boolean;
 			stale: boolean;
 			storedAt: number;
@@ -129,7 +128,8 @@ export async function fetchGatewayModelIds(
 		try {
 			response = await fetcher(modelsUrl(baseUrl), {
 				method: "GET",
-				headers: { authorization: `Bearer ${apiKey}` },
+				headers: { authorization: `Bearer ${apiKey}`,
+					...(supportsClassifierModels(VERSION) ? { "X-Magpie-Deciders": "1" } : {}) },
 				signal: controller.signal,
 			});
 		} catch (error) {
@@ -192,16 +192,21 @@ export function gatewayModelCacheScope(baseUrl: string, apiKey: string): string 
 		.digest("hex");
 }
 
+function validIds(value: unknown): value is string[] {
+	return Array.isArray(value) && value.every(id => typeof id === "string" && id.trim());
+}
+
 function readStoredGatewayModelCache(
 	filePath: string,
 ): (ModelCacheEntry & { scope: string }) | undefined {
 	try {
 		const payload: unknown = JSON.parse(readFileSync(filePath, "utf8"));
 		if (!payload || typeof payload !== "object") return undefined;
-		const { storedAt, ids, scope: storedScope, magpie } = payload as {
+		const { storedAt, ids, decisionIds, scope: storedScope, magpie } = payload as {
 			scope?: unknown;
 			storedAt?: unknown;
 			ids?: unknown;
+			decisionIds?: unknown;
 			magpie?: unknown;
 		};
 		if (
@@ -209,14 +214,15 @@ function readStoredGatewayModelCache(
 			typeof storedAt !== "number" ||
 			!Number.isFinite(storedAt) ||
 			storedAt < 0 ||
-			!Array.isArray(ids) || ids.length === 0 ||
-			!ids.every((id) => typeof id === "string" && id.trim())
+			!validIds(ids) || (decisionIds !== undefined && !validIds(decisionIds)) ||
+			(!ids.length && !decisionIds?.length)
 		)
 			return undefined;
 		return {
 			scope: storedScope,
 			storedAt,
 			ids: Array.from(new Set(ids.map((id) => id.trim()))),
+			...(decisionIds ? { decisionIds: [...new Set(decisionIds.map(id => id.trim()))] } : {}),
 			...(magpie === true ? { magpie } : {}),
 		};
 	} catch {
@@ -240,16 +246,16 @@ export function readGatewayModelCacheSummary(
 	minimumStoredAt: number,
 	expectedScope?: string,
 	expectedIds?: readonly string[],
+	expectedDecisions?: readonly string[],
 ): { cacheFilePath: string; count: number; storedAt: number } | undefined {
 	if (!Number.isFinite(minimumStoredAt) || minimumStoredAt < 0) return undefined;
 	const snapshot = readStoredGatewayModelCache(cacheFilePath);
-	if (!snapshot || !snapshot.ids.length || snapshot.storedAt < minimumStoredAt)
+	if (!snapshot || snapshot.storedAt < minimumStoredAt)
 		return undefined;
 	if (expectedScope !== undefined && snapshot.scope !== expectedScope)
 		return undefined;
-	if (expectedIds && (snapshot.ids.length !== expectedIds.length ||
-		snapshot.ids.some((id, index) => id !== expectedIds[index]))) return undefined;
-	return { cacheFilePath, count: snapshot.ids.length, storedAt: snapshot.storedAt };
+	if (expectedIds && (!sameIds(snapshot.ids, expectedIds) || !sameIds(snapshot.decisionIds, expectedDecisions))) return undefined;
+	return { cacheFilePath, count: snapshot.ids.length + (snapshot.decisionIds?.length ?? 0), storedAt: snapshot.storedAt };
 }
 
 function isCacheEntryFresh(
@@ -267,13 +273,14 @@ export function saveGatewayModelCache(
 	ids: readonly string[],
 	now = Date.now(),
 	magpie?: true,
+	decisionIds?: readonly string[],
 ): void {
 	const temporaryPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
 	try {
 		mkdirSync(dirname(filePath), { recursive: true });
 		writeFileSync(
 			temporaryPath,
-			JSON.stringify({ scope, storedAt: now, ids: [...ids], ...(magpie ? { magpie } : {}) }),
+			JSON.stringify({ scope, storedAt: now, ids, decisionIds, ...(magpie ? { magpie } : {}) }),
 			{ encoding: "utf8", mode: 0o600 },
 		);
 		renameSync(temporaryPath, filePath);
@@ -297,9 +304,8 @@ export function loadGatewayModelCache(
 	const entry = readGatewayModelCacheEntry(filePath, scope);
 	if (!entry) return undefined;
 	return {
-		ids: [...entry.ids],
+		...copyModelList(entry),
 		fresh: isCacheEntryFresh(entry, now, ttl),
-		...(entry.magpie ? { magpie: entry.magpie } : {}),
 	};
 }
 
@@ -308,7 +314,7 @@ function memoryCacheKey(scope: string, filePath?: string): string {
 }
 
 function storeMemoryCache(key: string, entry: ModelCacheEntry): void {
-	getGatewayCatalogRegistry().cache.entries.set(key, { ...entry, ids: [...entry.ids] });
+	getGatewayCatalogRegistry().cache.entries.set(key, { ...copyModelList(entry), storedAt: entry.storedAt });
 }
 
 function selectLatestGatewayModelCacheEntry(
@@ -353,8 +359,7 @@ export function getCachedGatewayModelIds(
 	if (!memory || selected.entry.storedAt > memory.storedAt)
 		storeMemoryCache(cacheKey, selected.entry);
 	return {
-		...selected.entry,
-		ids: [...selected.entry.ids],
+		...copyModelList(selected.entry),
 		storedAt: selected.entry.storedAt,
 		fresh: selected.fresh,
 	};
@@ -383,9 +388,8 @@ export async function getGatewayModelIds(
 	if (!opts.force && local?.fresh) {
 		storeMemoryCache(cacheKey, local.entry);
 		return {
-			...local.entry,
+			...copyModelList(local.entry),
 			ok: true,
-			ids: [...local.entry.ids],
 			cached: true,
 			stale: false,
 			storedAt: local.entry.storedAt,
@@ -433,13 +437,13 @@ export async function getGatewayModelIds(
 		// 以后启动的请求为准，即使较新的请求失败或取消。
 		// 被取代的成功请求仍向调用者返回结果，但不写入缓存。
 		if (cache.latest.get(cacheKey) === request.revision) {
-			storeMemoryCache(cacheKey, { ids: fetched.ids, storedAt: request.storedAt, ...(fetched.magpie ? { magpie: fetched.magpie } : {}) });
+			storeMemoryCache(cacheKey, { ...fetched, storedAt: request.storedAt });
 			if (diskPath && cache.latestDisk.get(diskPath) === request.revision)
-				saveGatewayModelCache(diskPath, key, fetched.ids, request.storedAt, fetched.magpie);
+				saveGatewayModelCache(diskPath, key, fetched.ids, request.storedAt, fetched.magpie, fetched.decisionIds);
 		}
 		return {
-			...fetched,
-			ids: [...fetched.ids],
+			ok: true,
+			...copyModelList(fetched),
 			cached: false,
 			stale: false,
 			storedAt: request.storedAt,
@@ -452,9 +456,8 @@ export async function getGatewayModelIds(
 	);
 	if (fallback) {
 		return {
-			...fallback.entry,
+			...copyModelList(fallback.entry),
 			ok: true,
-			ids: [...fallback.entry.ids],
 			storedAt: fallback.entry.storedAt,
 			cached: true,
 			stale: true,

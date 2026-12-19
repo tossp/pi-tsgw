@@ -2,7 +2,7 @@ import type { ProviderModelConfig as AnyModelConfig } from "@earendil-works/pi-c
 import type { ChatModelConfig as ProviderModelConfig } from "./_tools.ts";
 import { anthropicModels } from "./vendors/anthropic.ts";
 import { deepseekModels } from "./vendors/deepseek.ts";
-import { geminiModels } from "./vendors/gemini.ts";
+import { geminiDecision, geminiModels } from "./vendors/gemini.ts";
 import { glmModels } from "./vendors/glm.ts";
 import { grokModels } from "./vendors/grok.ts";
 import { hunyuanModels } from "./vendors/hunyuan.ts";
@@ -10,8 +10,8 @@ import { kimiModels } from "./vendors/kimi.ts";
 import { longcatModels } from "./vendors/longcat.ts";
 import { mimoModels } from "./vendors/mimo.ts";
 import { minimaxModels } from "./vendors/minimax.ts";
-import { openaiImageModels, openaiModels } from "./vendors/openai.ts";
-import { typesafeClassifierModels } from "./vendors/typesafe.ts";
+import { lunaDecision, openaiImageModels, openaiModels } from "./vendors/openai.ts";
+import { jevDecision, TYPESAFE_CLASSIFIER_API, typesafeClassifierModels } from "./vendors/typesafe.ts";
 import { qwenModels } from "./vendors/qwen.ts";
 
 export const PROVIDER_ID = "tsgw";
@@ -118,6 +118,8 @@ function gatewayHasModel(gatewayIds: ReadonlySet<string>, id: string): boolean {
 	return false;
 }
 
+export const decisionModels = [geminiDecision, lunaDecision, jevDecision] as const;
+
 /** 聊天/分类取网关交集并应用用户过滤；图片按宿主能力固定登记，由调用时确认上游支持。 */
 export function effectiveModelsForGateway(
 	root: string,
@@ -125,13 +127,18 @@ export function effectiveModelsForGateway(
 	gatewayIds: ReadonlySet<string> | undefined,
 	imagesEnabled: boolean,
 	classifiersEnabled: boolean,
+	decisionIds?: ReadonlySet<string>,
 ): AnyModelConfig[] {
-	const staticModels: AnyModelConfig[] = [
-		...modelsForRoot(root),
-		...(classifiersEnabled ? typesafeClassifierModels(root) : []),
-	];
-	const intersected = gatewayIds
-		? staticModels.filter((model) => gatewayHasModel(gatewayIds, model.id))
-		: [];
+	const intersected: AnyModelConfig[] = gatewayIds
+		? modelsForRoot(root).filter(model => gatewayHasModel(gatewayIds, model.id)) : [];
+	if (classifiersEnabled) {
+		const legacy = decisionIds ?? gatewayIds;
+		if (legacy) intersected.push(...typesafeClassifierModels(root).filter(model => gatewayHasModel(legacy, model.id)));
+		for (const spec of decisionModels) {
+			if (!decisionIds || !gatewayHasModel(decisionIds, spec.id)) continue;
+			intersected.push({ ...structuredClone(spec), type: "classifier", api: TYPESAFE_CLASSIFIER_API,
+				baseUrl: root.replace(/\/+$/, "") + "/v1", input: ["text"] });
+		}
+	}
 	return [...filterModels(intersected, filter), ...(imagesEnabled ? openaiImageModels(root) : [])];
 }

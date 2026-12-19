@@ -73,14 +73,23 @@ test("Pi SDK classifier：源码加载、原生认证/解析、codemode、过滤
 		const requests: CapturedRequest[] = [];
 		let mode: "ok" | "error" = "ok";
 		let script: string | undefined;
+		const standard = ["gemini-decision-2", "gpt-6-luna-decision", "jev-1.14"];
+		let typed: { id: string; kind: string }[] | undefined;
+		let catalogGets = 0;
 		globalThis.fetch = async (input, init) => {
 			const request = new Request(input, init);
+			if (typed && request.url === `${TEST_ROOT}/v1/models`) {
+				assert.equal(request.headers.get("X-Magpie-Deciders"), "1");
+				catalogGets++;
+				return Response.json({ data: typed });
+			}
 			if (request.url === `${TEST_ROOT}/v1/systemone`) {
+				assert.equal(request.headers.has("X-Magpie-Deciders"), false);
 				assert.equal(request.method, "POST");
 				assert.equal(request.headers.get("authorization"), `Bearer ${TEST_KEY}`);
 				const body = await request.json() as Record<string, unknown>;
 				requests.push({ body, headers: request.headers });
-				assert.ok(CLASSIFIER_MODEL_IDS.includes(body.model as typeof CLASSIFIER_MODEL_IDS[number]));
+				assert.ok([...CLASSIFIER_MODEL_IDS, ...standard].includes(String(body.model)));
 				assert.deepEqual(body.state, context.state);
 				assert.deepEqual(body.questions, { ...context.questions, urgent: { ...context.questions.urgent, type: "noul" } });
 				assert.equal(body.tools, undefined, "分类请求不混入聊天搜索工具");
@@ -207,6 +216,29 @@ test("Pi SDK classifier：源码加载、原生认证/解析、codemode、过滤
 			sandbox.catalogIds = ["gpt-6-sol", "jev-latest", "Kev-4B"];
 			await refresh();
 			assert.deepEqual(classifiers(), [], "include 无法恢复网关缺席的预览型号或未登记的 Kev");
+		});
+		await t.test("决策目录按类型隔离、去重，三款模型仅发送标准 ID", async () => {
+			configure();
+			await activeSession.reload();
+			typed = [
+				{ id: "gpt-6-sol", kind: "chat" }, { id: "jev-latest", kind: "chat" },
+				{ id: "gpt-6-luna", kind: "decision" }, { id: "gemini-decision-1", kind: "decision" },
+				...standard.flatMap(id => ["one/", "two/nested/"].map(prefix => ({ id: prefix + id, kind: "decision" }))),
+			];
+			await refresh();
+			assert.equal(catalogGets, 1);
+			assert.deepEqual(classifiers().map(m => m.id).sort(), [...standard].sort());
+			assert.deepEqual(runtime.getModels("tsgw").map(m => m.id), ["gpt-6-sol"]);
+			const before = requests.length;
+			for (const id of standard) {
+				const result = await runtime.classify(classifier(id), context);
+				assert.equal(result.stopReason, "stop");
+				assert.deepEqual(result.answers.department, wireAnswers.department);
+			}
+			assert.deepEqual(requests.slice(before).map(r => r.body.model), standard);
+			typed = typed.filter(row => row.kind === "chat");
+			await refresh();
+			assert.deepEqual(classifiers(), []);
 		});
 		assert.deepEqual(errors, []);
 		assert.deepEqual(sandbox.blocked, []);

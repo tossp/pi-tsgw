@@ -5,6 +5,13 @@ export const TYPESAFE_CLASSIFIER_API = "typesafe-system-one";
 export const TYPESAFE_CLASSIFIER_MODEL_IDS = ["jev-latest", "jev-preview"] as const;
 export type TypeSafeClassifierModelConfig = Extract<ProviderModelConfig, { type: "classifier" }>;
 
+// 喜鹊目录中 Jev 1.14 的已知窗口为 32K，取其与 Pi 1.10.0 OpenCode Go 64K 的较小值。
+// 文本已验证，参考价沿用 Pi 的 opencode-go.json，非网关实扣。
+export const jevDecision = {
+	id: "jev-1.14", name: "Jev 1.14", contextWindow: 32_000,
+	cost: { input: 0.042, output: 0, cacheRead: 0, cacheWrite: 0 },
+};
+
 const MODEL_NAMES = {
 	"jev-latest": "TypeSafe Jev Latest",
 	"jev-preview": "TypeSafe Jev Preview",
