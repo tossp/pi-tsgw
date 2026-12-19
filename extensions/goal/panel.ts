@@ -44,9 +44,9 @@ export function goalPanel(pi: ExtensionAPI, store: GoalStore, act: (msg: Action,
 							const v = props(), g = v.goal;
 							const lines: string[] = [];
 							const hints = !g || ended(g) ? "Esc 返回，输入 /goal 目标正文 创建" :
-								`${live(g) ? "P 暂停" : "R 核实后恢复"} · X 取消${g.status === "review" ? " · A 确认验收" : ""} · ↑↓ 滚动 · Esc 关闭`;
+								`${live(g) ? "P 暂停" : "R 核实后恢复"} · X 取消${g.reason === "review" ? " · A 确认验收" : ""} · ↑↓ 滚动 · Esc 关闭`;
 							for (const text of [theme.fg("accent", `Goal · ${v.label}`), v.error, confirm && (confirm.startsWith("resume:") && g?.pending ? `已核实作业 ${g.pending} 最终结果后再按 R 确认；未知请退出。` : "再次按相同按键确认操作"), hints,
-								g && `主会话 Token ${g.used} / ${g.budget || "不限"}`,
+								g && (g.unknownUsage ? "旧记录用量或上限未知，不可恢复" : `主会话 Token ${g.used} / ${g.budget || "不限"}`),
 								g && exhausted(g) && `输入新的累计上限，退格修改：${limit || "_"}`, g?.objective, g?.note,
 								...(g?.criteria ?? []).map((c, i) => `${c} · ${g?.evidence[i] ?? "待验证"}`), ...v.history]) {
 								if (text) lines.push(...wrapTextWithAnsi(replaceControlCharacters(stripTerminalSequences(text)), width));
@@ -63,11 +63,15 @@ export function goalPanel(pi: ExtensionAPI, store: GoalStore, act: (msg: Action,
 								tui.requestRender(); return;
 							}
 							if (!g || ended(g)) return;
-							if (exhausted(g) && /^[0-9\x08\x7f]$/.test(key)) {
+							if (exhausted(g) && (/^[0-9]$/.test(key) || key === "\b" || key === "\x7f")) {
 								limit = /\d/.test(key) ? (limit + key).slice(0, 16) : limit.slice(0, -1);
 								confirm = ""; offset = 0; tui.requestRender(); return;
 							}
-							const action = key === "p" && live(g) ? "pause" : key === "x" ? "cancel" : key === "r" && !live(g) ? "resume" : key === "a" && g.status === "review" ? "approve" : "";
+							let action = "";
+							if (key === "p" && live(g)) action = "pause";
+							if (key === "x") action = "cancel";
+							if (key === "r" && !live(g) && !g.unknownUsage) action = "resume";
+							if (key === "a" && g.reason === "review") action = "approve";
 							if (!action) return;
 							offset = 0;
 							const token = `${action}:${g.rev}`;

@@ -76,7 +76,9 @@ test("Goal：完整插件的固定系统提示保留 Responses 目标正文与�
 		assert.equal(sandbox.requests.length, 1);
 		const first = sandbox.requests[0].body;
 		assert.match(JSON.stringify(first.input), /核对闰年边界样例/);
-		assert.match(JSON.stringify(first.tools), /goal_update/);
+		assert.match(JSON.stringify(first.tools), /goal_get/);
+		assert.match(JSON.stringify(first.tools), /goal_set/);
+		assert.doesNotMatch(JSON.stringify(first.tools), /goal_update|goal_create/);
 		await session.prompt("另一个问题");
 		assert.doesNotMatch(JSON.stringify(sandbox.requests[1].body.input), /核对闰年边界样例/);
 		assert.deepEqual(sandbox.blocked, []);

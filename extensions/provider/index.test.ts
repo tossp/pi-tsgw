@@ -47,9 +47,9 @@ async function testTsSearchRegistration(): Promise<void> {
 		"tsgw_search", "tsgw_email_accounts", "tsgw_email_send"])
 		equal(names.includes(name), true, `必须注册工具 ${name}`);
 	for (const tool of pi.tools as { name: string; exposure?: string; defaultActive?: boolean; namespace?: { name: string } }[]) {
-		if (tool.name === "goal_create" || tool.name === "goal_update") {
+		if (tool.name === "goal_get" || tool.name === "goal_set") {
 			equal(tool.exposure, "model-only");
-			equal(tool.defaultActive, false);
+			equal(tool.defaultActive !== false, true);
 			continue;
 		}
 		equal(tool.exposure, "deferred");
@@ -238,7 +238,8 @@ async function testDynamicModelRefresh(): Promise<void> {
 		const pi = new FakePi();
 		await registerTsgw(pi);
 		const provider = pi.providers.find(({ name }) => name === PROVIDER_ID);
-		const initialModels = (provider?.config as { models: Array<{ id: string; type?: string }> }).models;
+		if (!provider) throw new Error("缺少 TSGW provider");
+		const initialModels = (provider.config as { models: Array<{ id: string; type?: string }> }).models;
 		deepStrictEqual(initialModels.filter(model => model.type !== "image"), [],
 			"真实无凭据启动不得凭空登记聊天或分类模型");
 		const refreshModels = (

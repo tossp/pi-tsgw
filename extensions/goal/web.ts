@@ -30,6 +30,9 @@ function field(title: string, input: HTMLElement) {
 export default function goalCard(initial: Card) {
 	const main = element("main");
 	initial.el.append(element("style", css), main);
+	const manual = element("input");
+	manual.type = "checkbox";
+	manual.style.cssText = "display:inline;width:auto;margin-left:8px";
 	const objective = element("textarea"), criteria = element("textarea"), budget = element("input");
 	objective.placeholder = "要交付什么？可直接引用项目任务清单。";
 	objective.maxLength = 3000;
@@ -46,6 +49,7 @@ export default function goalCard(initial: Card) {
 			fresh = false;
 			tab = "进度";
 			objective.value = criteria.value = budget.value = "";
+			manual.checked = false;
 		}
 		const rev = g?.rev ?? 0;
 		const needsBudget = g && g.budget > 0 && g.used >= g.budget;
@@ -68,20 +72,22 @@ export default function goalCard(initial: Card) {
 		if (v.error) main.append(element("p", v.error, "warn"));
 		if (!g || fresh) {
 			main.append(field("开发目标", objective), field("验收条件", criteria), field("主会话 Token 预算（0 表示不限）", budget),
+				field("完成前需要我确认", manual),
 				element("p", `模型 ${v.model} · 普通推理 · 沿用现有授权`, "meta"),
-				button("开始执行", () => send("create", { objective: objective.value, criteria: criteria.value, budget: Number(budget.value) }), "primary"));
+				button("开始执行", () => send("create", { objective: objective.value, criteria: criteria.value, manual: manual.checked, budget: Number(budget.value) }), "primary"));
 			return;
 		}
-		main.append(element("h2", g.objective), element("p", g.note));
+		main.append(element("h2", g.objective), element("p", g.note), element("p", g.manual ? "完成前需用户确认" : "按证据自主验收", "meta"));
 		const controls = element("section");
-		if (["complete", "cancelled"].includes(g.status)) {
+		if (["completed", "cancelled"].includes(g.status)) {
 			controls.append(button("新建目标", () => { fresh = true; render(card); }));
 		} else {
-			if (["starting", "checking", "active", "waiting"].includes(g.status)) controls.append(button("暂停", () => send("pause"), "primary"));
+			if (g.phase || ["active", "waiting"].includes(g.status)) controls.append(button("暂停", () => send("pause"), "primary"));
 			else {
-				if (g.status === "review") controls.append(button("核对验收", () => { tab = "验收"; render(card); }));
+				if (g.reason === "review") controls.append(button("核对验收", () => { tab = "验收"; render(card); }));
+				if (g.unknownUsage) controls.append(element("p", "旧记录用量或上限未知，无法安全恢复。", "warn"));
 				if (needsBudget) controls.append(field(`新的累计 Token 上限（已用 ${g.used}）`, budget));
-				controls.append(button("恢复", () => confirm("resume", g.pending ? `请先核实后台作业 ${g.pending}。确认已查明最终结果且不会重复执行？结果未知请返回。` : "请先核实项目与外部结果。确认当前分支可继续，且不会重复已完成的操作？")));
+				if (!g.unknownUsage) controls.append(button("恢复", () => confirm("resume", g.pending ? `请先核实后台作业 ${g.pending}。确认已查明最终结果且不会重复执行？结果未知请返回。` : "请先核实项目与外部结果。确认当前分支可继续，且不会重复已完成的操作？")));
 			}
 			controls.append(button("取消目标", () => confirm("cancel", "停止后续推进并保留已有成果。已启动的外部任务可能继续运行。"), "warn"));
 		}
@@ -99,7 +105,7 @@ export default function goalCard(initial: Card) {
 				row.append(element("p", text), element("p", g.evidence[i] ?? "待验证", "meta"));
 				main.append(row);
 			});
-			if (g.status === "review") main.append(button("确认全部通过", () => confirm("approve", "已逐项核实结果，确认完成目标？"), "primary"));
+			if (g.reason === "review") main.append(button("确认全部通过", () => confirm("approve", "已逐项核实结果，确认完成目标？"), "primary"));
 		} else if (tab === "记录") {
 			for (const item of v.history) main.append(element("section", item));
 			if (v.page) main.append(button("较新", () => send("newer")));
@@ -108,7 +114,7 @@ export default function goalCard(initial: Card) {
 			main.append(element("p", `当前模型　${v.model}`), element("p", "持续推理　未验证，沿用普通档位"),
 				element("p", `累计预算　${g.budget || "未设置"}`), element("p", "仅统计目标主会话可归属用量，工具和外部作业另计。", "meta"));
 		} else {
-			main.append(element("p", `主会话用量　${g.used.toLocaleString()} Token`), element("p", `最近更新　${new Date(g.updated).toLocaleString("zh-CN")}`, "meta"));
+			main.append(element("p", g.unknownUsage ? "旧记录用量或预算未知" : `主会话用量　${g.used.toLocaleString()} Token`), element("p", `最近更新　${new Date(g.updated).toLocaleString("zh-CN")}`, "meta"));
 		}
 	}
 	function update(card: Card) {
