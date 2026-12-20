@@ -47,11 +47,6 @@ async function testTsSearchRegistration(): Promise<void> {
 		"tsgw_search", "tsgw_email_accounts", "tsgw_email_send"])
 		equal(names.includes(name), true, `必须注册工具 ${name}`);
 	for (const tool of pi.tools as { name: string; exposure?: string; defaultActive?: boolean; namespace?: { name: string } }[]) {
-		if (tool.name === "goal_get" || tool.name === "goal_set") {
-			equal(tool.exposure, "model-only");
-			equal(tool.defaultActive !== false, true);
-			continue;
-		}
 		equal(tool.exposure, "deferred");
 		equal(typeof tool.namespace?.name, "string");
 	}

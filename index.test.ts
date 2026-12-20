@@ -45,46 +45,6 @@ test("目录别名按当前包作用域解析，不让编译后测试静默加�
 	}
 });
 
-test("Goal：完整插件的固定系统提示保留 Responses 目标正文与更新工具，普通对话不继承临时上下文", async () => {
-	const sandbox = new HostSandbox();
-	let session: AgentSession | undefined;
-	try {
-		const { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } =
-			await import("@earendil-works/pi-coding-agent");
-		const { agentDir, cwd } = sandbox;
-		const settingsManager = SettingsManager.inMemory({ packages: [dirname(sourceEntry())], cacheWarming: "off" });
-		const resourceLoader = new DefaultResourceLoader({
-			cwd, agentDir, settingsManager, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
-			extensionFactories: [pi => pi.registerProvider("goal-test", {
-				baseUrl: `${TEST_ROOT}/v1`, api: "openai-responses", apiKey: TEST_KEY,
-				models: [{ id: "fixture", name: "fixture", reasoning: true, input: ["text"], contextWindow: 100000,
-					maxTokens: 1024, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }],
-			})],
-		});
-		await resourceLoader.reload();
-		assert.deepEqual(resourceLoader.getExtensions().errors, []);
-		const modelRuntime = await ModelRuntime.create({ authPath: join(agentDir, "auth.json"), modelsPath: null,
-			refreshOnCreate: false, allowModelNetwork: false });
-		({ session } = await createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager,
-			sessionManager: SessionManager.create(cwd, join(sandbox.root, "sessions")) }));
-		await modelRuntime.setRuntimeApiKey("goal-test", TEST_KEY);
-		await session.setModel(modelRuntime.getModel("goal-test", "fixture")!);
-		await session.bindExtensions({ mode: "print" });
-		await session.prompt("/goal 核对闰年边界样例");
-		for (let i = 0; i < 200 && (!session.isIdle || !sandbox.requests.length); i++)
-			await new Promise(resolve => setTimeout(resolve, 10));
-		assert.equal(sandbox.requests.length, 1);
-		const first = sandbox.requests[0].body;
-		assert.match(JSON.stringify(first.input), /核对闰年边界样例/);
-		assert.match(JSON.stringify(first.tools), /goal_get/);
-		assert.match(JSON.stringify(first.tools), /goal_set/);
-		assert.doesNotMatch(JSON.stringify(first.tools), /goal_update|goal_create/);
-		await session.prompt("另一个问题");
-		assert.doesNotMatch(JSON.stringify(sandbox.requests[1].body.input), /核对闰年边界样例/);
-		assert.deepEqual(sandbox.blocked, []);
-	} finally { session?.dispose(); sandbox.restore(); }
-});
-
 // 在独立 Node 进程中运行：环境与网络防护有意作用于整个进程。
 // 不使用 FakePi、模拟 SDK 方法、个人凭据或真实服务器；只使用合成 runtime key。
 test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规则与重载", { timeout: 60_000 }, async () => {
@@ -151,7 +111,7 @@ test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规�
 		for (const type of ["chat", "classifier"] as const)
 			assert.deepEqual(runtime.getModelsOfType(type, PROVIDER_ID), []);
 		const names = session.extensionRunner.getRegisteredCommands().map((command) => command.name).sort();
-		assert.deepEqual(names, ["goal", "insagent", "tsgw", "tsgw-refresh"]);
+		assert.deepEqual(names, ["insagent", "tsgw", "tsgw-refresh"]);
 		await runtime.setRuntimeApiKey(PROVIDER_ID, TEST_KEY);
 		assert.deepEqual(runtime.getAllModels(PROVIDER_ID).map(model => model.id), [...IMAGE_MODEL_IDS], "仅配置密钥不恢复聊天目录");
 		sandbox.catalogIds = [...staticModels.map(model => model.id), ...IMAGE_MODEL_IDS];
