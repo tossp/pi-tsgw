@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Api, AssistantMessage, Context, Model, SimpleStreamOptions, Usage } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, Context, Model, ModelThinkingLevel, SimpleStreamOptions, Usage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext, ToolCallEvent } from "@earendil-works/pi-coding-agent";
 import { deepseekModels } from "#tsgw/models/vendors/deepseek";
 import { hunyuanModels } from "#tsgw/models/vendors/hunyuan";
@@ -37,6 +37,9 @@ class Registry {
 		this.getAvailableCalls++;
 		return type === "chat" ? [...this.models] : [];
 	}
+	find(provider: string, id: string) {
+		return this.models.find(model => model.provider === provider && model.id === id);
+	}
 	streamSimple(model: Model<Api>, context: Context, options: SimpleStreamOptions) {
 		this.requests.push({ model, context, options });
 		return { result: () => this.streamImpl(model, context, options) };
@@ -44,7 +47,16 @@ class Registry {
 }
 class TestPi {
 	private readonly handlers = new Map<string, Handler[]>();
+	readonly modelChanges: Model<Api>[] = [];
+	readonly thinkingChanges: ModelThinkingLevel[] = [];
 	constructor(readonly tools: unknown[] = [agentTool()]) {}
+	async setModel(model: Model<Api>): Promise<boolean> {
+		this.modelChanges.push(model);
+		return true;
+	}
+	setThinkingLevel(level: ModelThinkingLevel): void {
+		this.thinkingChanges.push(level);
+	}
 	on(event: string, handler: Handler): () => void {
 		const handlers = this.handlers.get(event) ?? [];
 		handlers.push(handler);
@@ -127,6 +139,42 @@ test("显式 model/resume、非 Agent 与不兼容 Agent hook 契约不触发选
 	assert.equal((skipped.input as AnyRecord).model, undefined);
 	assert.equal(registry.requests.length, 0);
 	assert.equal(registry.getAvailableCalls, 0);
+});
+
+test("首次 Wakeup 才执行动态模型和 thinking level 选型", async () => {
+	const registry = new Registry();
+	const pi = await harness();
+	const history: any[] = [];
+	const branch: any[] = [];
+	const wakeup = { type: "message_start", message: {
+		role: "custom", customType: "pi-web:wakeup-notification",
+		content: [{ type: "text", text: "继续检查 fixture" }], display: true,
+	} };
+	const wakeupContext = context(registry, new AbortController().signal) as any;
+	wakeupContext.sessionManager = { getEntries: () => history, getBranch: () => branch };
+
+	await pi.emit("message_start", wakeup, wakeupContext);
+	assert.deepEqual(pi.modelChanges.map(model => model.id), ["hy4-flash"]);
+	assert.deepEqual(pi.thinkingChanges, ["high"]);
+	assert.equal(registry.requests.length, 1);
+
+	history.push({ type: "message", message: wakeup.message });
+	branch.push({ type: "message", message: wakeup.message });
+	await pi.emit("message_start", wakeup, wakeupContext);
+	assert.equal(registry.requests.length, 1, "后续 Wakeup 不应再次分类");
+	assert.equal(pi.modelChanges.length, 1, "后续 Wakeup 不应再次切换模型");
+
+	const existingHistoryRegistry = new Registry();
+	const existingHistoryPi = await harness();
+	const existingHistoryContext = context(existingHistoryRegistry, new AbortController().signal) as any;
+	const userEntry = { type: "message", message: { role: "user", content: [{ type: "text", text: "已有历史" }] } };
+	existingHistoryContext.sessionManager = { getEntries: () => [userEntry], getBranch: () => [userEntry] };
+	await existingHistoryPi.emit("message_start", wakeup, existingHistoryContext);
+	assert.equal(existingHistoryRegistry.requests.length, 0, "已有会话历史时不应动态选型");
+	assert.equal(existingHistoryPi.modelChanges.length, 0, "已有会话历史时不应切换模型");
+
+	await pi.emit("session_shutdown", { type: "session_shutdown" });
+	await existingHistoryPi.emit("session_shutdown", { type: "session_shutdown" });
 });
 
 test("Agent hook 保留调用字段、常驻提示分区与失败前取消约定", async () => {

@@ -18,6 +18,7 @@ type HookName =
 	| "session_before_compact"
 	| "session_before_tree"
 	| "before_agent_start"
+	| "message_start"
 	| "model_select"
 	| "thinking_level_select"
 	| "before_provider_request"
@@ -188,6 +189,7 @@ export class FakePi {
 			event === "session_before_compact" ||
 			event === "session_before_tree" ||
 			event === "before_agent_start" ||
+			event === "message_start" ||
 			event === "model_select" ||
 			event === "thinking_level_select" ||
 			event === "before_provider_request" ||

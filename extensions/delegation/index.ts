@@ -1,4 +1,4 @@
-import type { Usage } from "@earendil-works/pi-ai";
+import { getSupportedThinkingLevels, type ModelThinkingLevel, type Usage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, MessageEndEventResult, ToolCallEventResult, ToolResultEvent, ToolResultEventResult } from "@earendil-works/pi-coding-agent";
 import { isPlainObject } from "#tsgw/models/_tools";
 import { SELECTION_TIMEOUT_MS, selectTaskModel, type Decision } from "./select-task.ts";
@@ -39,6 +39,36 @@ function hasAgent(pi: ExtensionAPI): boolean {
 
 function supplied(value: unknown): boolean {
 	return typeof value === "string" && value.trim().length > 0;
+}
+
+const WAKEUP_NOTIFICATION_TYPE = "pi-web:wakeup-notification";
+
+function isConversationEntry(entry: { type: string; message?: { role?: string } }): boolean {
+	return entry.type === "message" && ["user", "assistant", "toolResult", "custom"].includes(entry.message?.role ?? "");
+}
+
+function isFirstWakeupTurn(
+	entries: readonly { type: string; customType?: string; message?: { role?: string; customType?: string } }[],
+	branch: readonly { type: string; message?: { role?: string } }[],
+): boolean {
+	if (entries.some(entry => entry.type === "message" && entry.message?.role === "custom" &&
+		entry.message.customType === WAKEUP_NOTIFICATION_TYPE)) return false;
+	return !branch.some(isConversationEntry);
+}
+
+function wakeupText(content: unknown): string {
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	return content.filter((block): block is { type: "text"; text: string } =>
+		isPlainObject(block) && block.type === "text" && typeof block.text === "string")
+		.map(block => block.text).join("\n");
+}
+
+function selectedModelParts(value: string): { provider: string; id: string; level: ModelThinkingLevel } | undefined {
+	const slash = value.indexOf("/");
+	const colon = value.lastIndexOf(":");
+	if (slash <= 0 || colon <= slash + 1 || colon === value.length - 1) return;
+	return { provider: value.slice(0, slash), id: value.slice(slash + 1, colon), level: value.slice(colon + 1) as ModelThinkingLevel };
 }
 
 function addUsage(first: Usage | undefined, second: Usage | undefined): Usage | undefined {
@@ -88,6 +118,20 @@ export function registerDelegation(pi: ExtensionAPI): void {
 		if (!active || !pi.getActiveTools().includes("Agent") || !hasAgent(pi)) return;
 		if (event.systemPromptOptions) event.systemPromptOptions.sections.tsgw_delegation = GUIDANCE;
 		else return { systemPrompt: `${event.systemPrompt}\n\n${GUIDANCE}` };
+	});
+
+	pi.on("message_start", async (event, ctx) => {
+		if (!active || event.message.role !== "custom" || event.message.customType !== WAKEUP_NOTIFICATION_TYPE) return;
+		const entries = ctx.sessionManager.getEntries();
+		if (!isFirstWakeupTurn(entries, ctx.sessionManager.getBranch())) return;
+		const decision = await selectTaskModel({ prompt: wakeupText(event.message.content) }, ctx, ctx.signal ?? new AbortController().signal, () => {});
+		if (decision.status !== "selected" || !decision.model) return;
+		const parts = selectedModelParts(decision.model);
+		if (!parts) return;
+		const model = ctx.modelRegistry.find(parts.provider, parts.id);
+		if (!model || !getSupportedThinkingLevels(model).includes(parts.level)) return;
+		if (!await pi.setModel(model)) return;
+		pi.setThinkingLevel(parts.level);
 	});
 
 	pi.on("tool_call", async (event, ctx): Promise<ToolCallEventResult | undefined> => {
