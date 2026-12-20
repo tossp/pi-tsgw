@@ -10,7 +10,7 @@
 | --- | --- |
 | 包装配与 provider | `index.ts`、`extensions/provider/` |
 | 模型规格、来源及厂商策略 | `extensions/models/vendors/` |
-| 图片、分类、搜索与上传 | `extensions/models/adapter/`、`extensions/images/`、`extensions/search/`、`extensions/upload/` |
+| 图片、分类与搜索 | `extensions/models/adapter/`、`extensions/images/`、`extensions/search/` |
 | 子代理选型依据与维护 | `extensions/delegation/AGENTS.md`、`knowledge.ts`、`policy.ts` |
 | 随包工作流与记忆授权 | `skills/`、`prompts/memory.ts` |
 | 工具链、依赖及发布 | `package.json`、`package-lock.json`、`.npmignore`、`.github/workflows/publish.yml` |

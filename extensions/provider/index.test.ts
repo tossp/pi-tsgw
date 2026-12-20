@@ -42,7 +42,7 @@ async function testChatCompletionsCompatibility(): Promise<void> {
 async function testTsSearchRegistration(): Promise<void> {
 	const pi = await createPi();
 	const names = pi.tools.map(tool => (tool as { name: string }).name);
-	for (const name of ["tsgw_upload_local_file", "tsgw_generate_image", "tsgw_edit_image",
+	for (const name of ["tsgw_generate_image", "tsgw_edit_image",
 		"tsgw_generate_audio", "tsgw_transcribe_audio", "tsgw_generate_video", "tsgw_video_status", "tsgw_download_video",
 		"tsgw_search", "tsgw_email_accounts", "tsgw_email_send"])
 		equal(names.includes(name), true, `必须注册工具 ${name}`);

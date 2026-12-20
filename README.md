@@ -37,7 +37,7 @@ pi install npm:pi-tsgw
 
 ## 工具入口
 
-图片、音频、视频、上传、代理搜索、邮件及 DAV 工具均为 `deferred` 注册，通过 codemode 按需发现和调用，不默认声明完整工具 schema。可在 codemode 脚本中用 `return await api("tsgw_dav")` 查看命名空间，或用 `return await api("tsgw_dav_accounts")` 查看具体工具。用法见[图片技能](skills/tsgw-image-generation/SKILL.md)、[音频技能](skills/tsgw-audio/SKILL.md)、[视频技能](skills/tsgw-video-generation/SKILL.md)、[上传技能](skills/tsgw-upload/SKILL.md)、[搜索技能](skills/tsgw-search/SKILL.md)、[邮件技能](skills/tsgw-email/SKILL.md)及[DAV 技能](skills/tsgw-dav/SKILL.md)。
+图片、音频、视频、代理搜索、邮件及 DAV 工具均为 `deferred` 注册，通过 codemode 按需发现和调用，不默认声明完整工具 schema。文件上传继续使用宿主已连接并授权的 `ts_oht` MCP，不由本插件注册独立上传工具。可在 codemode 脚本中用 `return await api("tsgw_dav")` 查看命名空间，或用 `return await api("tsgw_dav_accounts")` 查看具体工具。用法见[图片技能](skills/tsgw-image-generation/SKILL.md)、[音频技能](skills/tsgw-audio/SKILL.md)、[视频技能](skills/tsgw-video-generation/SKILL.md)、[搜索技能](skills/tsgw-search/SKILL.md)、[邮件技能](skills/tsgw-email/SKILL.md)及[DAV 技能](skills/tsgw-dav/SKILL.md)。
 
 图片生成和编辑默认使用 `gpt-image-2`，可传 `model` 指定网关支持的图片模型 ID。图片调用复用宿主认证，失败不自动重试或换模型。
 
@@ -45,7 +45,7 @@ pi install npm:pi-tsgw
 
 视频生成须指定完整渠道和模型 ID。用 `tsgw_generate_video` 提交，凭返回的任务 ID 调用 `tsgw_video_status` 查询，完成后用 `tsgw_download_video` 保存到本地临时目录。
 
-本地上传工具名为 `tsgw_upload_local_file`，不再提供旧名 `upload_local_file`；已有调用需更新。`tsgw_search({ query })` 仅使用可用目录内的 GPT 实时搜索，支持原生搜索的 TSGW 主模型也可调用。旧调用需移除 `mode` 参数。旧全局 `tsgw.tsSearch` 和 `/tsgw-search` 设置入口已移除，底部仅保留 TSGW 入口。
+文件上传由宿主 `ts_oht` MCP 提供，插件不声明 `tsgw_upload_local_file`。`tsgw_search({ query })` 仅使用可用目录内的 GPT 实时搜索，支持原生搜索的 TSGW 主模型也可调用。旧调用需移除 `mode` 参数。旧全局 `tsgw.tsSearch` 和 `/tsgw-search` 设置入口已移除，底部仅保留 TSGW 入口。
 
 ## 可选邮件配置
 

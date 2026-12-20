@@ -28,8 +28,7 @@
     ]
   },
   "scripts": {
-    "test": "tsc -p tsconfig.test.json && node scripts/prepare-test-runtime.mjs && node scripts/run-tests.mjs",
-    "test:upload:live": "tsc -p tsconfig.test.json && node scripts/prepare-test-runtime.mjs && node dist/extensions/upload/live.test.js"
+    "test": "tsc -p tsconfig.test.json && node scripts/prepare-test-runtime.mjs && node scripts/run-tests.mjs"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.10.0",
