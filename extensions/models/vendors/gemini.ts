@@ -142,6 +142,21 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			maxTokens: 65536,
 		},
 		{
+			id: "gemini-helium",
+			name: "Gemini Helium",
+			api: "google-generative-ai",
+			baseUrl: `${root}/v1beta`,
+			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "high", max: null },
+			reasoning: true,
+			input: ["text", "image"],
+			// 官方标准层价格（2026-12）：输入 $1.50、输出 $7.50，缓存读取 $0.075。
+			// 网关实扣价格仍以网关目录为准。官方支持五档思考，插件将 Extra 映射为 XHIGH。
+			// https://aistudio.google.com/docs/models/gemini-helium
+			cost: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 65536,
+		},
+		{
 			id: "gemini-4-hydrogen",
 			name: "Gemini 4 Hydrogen",
 			api: "google-generative-ai",
@@ -240,6 +255,7 @@ export const geminiThinking: Record<string, ThinkingApplier> = {
 	"gemini-pro": (w, c) => applyGeminiPro(w, c.thinkingLevel),
 	"gemini-3.8-flash": (w, c) => applyGemini38Flash(w, c.thinkingLevel),
 	"gemini-3.8-flash-high": (w, c) => applyGemini38Flash(w, c.thinkingLevel),
+	"gemini-helium": (w, c) => applyGeminiPro(w, c.thinkingLevel, "XHIGH"),
 	"gemini-4-hydrogen": (w, c) => applyGeminiPro(w, c.thinkingLevel, "XHIGH"),
 	"gemini-4-neon": (w, c) => applyGeminiPro(w, c.thinkingLevel, "XHIGH"),
 	"gemini-4-carbon": (w, c) => applyGeminiPro(w, c.thinkingLevel),

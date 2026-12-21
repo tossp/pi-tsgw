@@ -15,7 +15,8 @@ const flash = models.find(model => model.id === ids[2])!;
 const hydrogen = models.find(model => model.id === "gemini-4-hydrogen")!;
 const neon = models.find(model => model.id === "gemini-4-neon")!;
 const carbon = models.find(model => model.id === "gemini-4-carbon")!;
-for (const model of [lite, high, flash, hydrogen, neon, carbon]) {
+const helium = models.find(model => model.id === "gemini-helium")!;
+for (const model of [lite, high, flash, hydrogen, neon, carbon, helium]) {
 	equal(model.reasoning, true);
 	equal(model.contextWindow, 1048576);
 	equal(model.maxTokens, 65536);
@@ -37,11 +38,15 @@ for (const model of [neon, carbon]) {
 	equal(model.api, "google-generative-ai");
 	equal(model.baseUrl, `${root}/v1beta`);
 }
+equal(helium.api, "google-generative-ai");
+equal(helium.baseUrl, `${root}/v1beta`);
+deepStrictEqual(helium.cost, { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 });
+equal(helium.thinkingLevelMap?.xhigh, "high");
 equal(neon.thinkingLevelMap?.xhigh, "high");
 equal(carbon.thinkingLevelMap?.xhigh, null);
 equal(carbon.thinkingLevelMap?.max, null);
 // 网关只列裸 ID 时能登记；保留的旧别名仍受目录交集约束。
-for (const { id } of [flash, hydrogen, neon, carbon]) {
+for (const { id } of [flash, hydrogen, neon, carbon, helium]) {
 	deepStrictEqual(effectiveModelsForGateway(root, undefined, new Set([id]), false, false).map(model => model.id), [id]);
 }
 deepStrictEqual(models.map(model => model.id).sort(), Object.keys(geminiThinking).sort());
@@ -95,7 +100,7 @@ const runtime = await ModelRuntime.create({ modelsPath: null, refreshOnCreate: f
 	credentials: { read: async id => id === "tsgw" ? { type: "api_key" as const, key: "fixture-key" } : undefined,
 		list: async () => [], modify: async () => undefined, delete: async () => {} },
 });
-const probeModels = [lite, high, flash, hydrogen, neon, carbon];
+const probeModels = [lite, high, flash, hydrogen, neon, carbon, helium];
 runtime.registerProvider("tsgw", { models: probeModels });
 const originalFetch = globalThis.fetch;
 try {

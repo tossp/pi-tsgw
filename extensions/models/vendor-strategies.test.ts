@@ -47,6 +47,7 @@ const geminiCases = {
 	"gemini-3.5-flash-lite": "completions-level",
 	"gemini-3.8-flash": "pro-level",
 	"gemini-3.8-flash-high": "pro-level",
+	"gemini-helium": "xhigh-level",
 	"gemini-4-hydrogen": "xhigh-level",
 	"gemini-4-neon": "xhigh-level",
 	"gemini-4-carbon": "pro-level",
