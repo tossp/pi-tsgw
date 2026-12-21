@@ -4,7 +4,6 @@ import { chooseWithChat } from "#tsgw/decision/choices";
 import { resolveDelegationKeys, type DelegationCandidate } from "./policy.ts";
 import type { SelectionChannel } from "./selection-channels.ts";
 import type { SelectionFailure } from "./failure.ts";
-import { DESIGN_REVIEW_TARGET } from "./knowledge.ts";
 
 interface ChatSelectionOptions {
 	models: readonly Model<Api>[];
@@ -45,7 +44,7 @@ export async function selectWithChat(
 			"完整回复为仅含 kind、selection 两个字符串字段的 JSON 对象：{\"kind\":\"类别 key\",\"selection\":\"候选 key\"}。" +
 			"两个值来自对应 criteria；无法决定时 selection 为 unresolved。",
 	});
-	const selected = answer && resolveDelegationKeys(answer.kind, answer.selection, candidates, DESIGN_REVIEW_TARGET);
+	const selected = answer && resolveDelegationKeys(answer.kind, answer.selection, candidates);
 	if (answer && selected) return { selected, kind: answer.kind, model: modelName };
-	return { failure: { failureKind: "invalid_result", reason: "聊天选型结果无效、未决或不符合固定审阅规则。" } };
+	return { failure: { failureKind: "invalid_result", reason: "聊天选型结果无效或未决。" } };
 }

@@ -9,8 +9,6 @@ export interface CandidateKnowledge {
 	readonly note: string;
 }
 
-export const DESIGN_REVIEW_TARGET = { id: "gpt-6.3-astra", level: "max" } as const;
-
 export type AihotDomainScores = readonly [
 	coding: number, research: number, professional: number, knowledge: number, blindPreference?: number,
 ];
@@ -27,6 +25,11 @@ export const DELEGATION_MODEL_SCORES: Readonly<Partial<Record<string, AihotDomai
 	// 官方 deepseek-flash 已指向 V4.1 Flash 1214：https://api-docs.deepseek.com/updates/#deepseek-v41-flash-1214-update
 	"deepseek-flash": [69.6, 68.6, 68.4, 68.1, 69.4],
 	"gpt-6.3-astra": [78.9, 78.1, 72.5, 78.2, 83.2],
+	// AIHOT 2026-12-21 14:05 更新，第三方评测综合分项；不是正确率。
+	// https://aihot.news/leaderboard/gemini-4-neon
+	"gemini-4-neon": [74.6, 74.6, 75.0, 79.0, 75.0],
+	// https://aihot.news/leaderboard/gemini-4-carbon
+	"gemini-4-carbon": [74.0, 75.0, 73.0, 75.4, 75.1],
 };
 
 // GPT-6 定位与选型依据（2026-10-27）：https://developers.openai.com/api/docs/guides/model-selection
@@ -128,5 +131,23 @@ export const DELEGATION_KNOWLEDGE: readonly CandidateKnowledge[] = [
 		suitability: "高不确定性、跨领域且确需最深推理的严格交付，以及正式架构方案或设计文档的独立审阅",
 		effort: "最高思考档",
 		note: "正式架构或设计文档独立审阅的指定档位。",
+	},
+	{
+		id: "gemini-4-neon", level: "high",
+		suitability: "复杂工程、架构分析、科学问题和独立分析的高难工作",
+		effort: "较深思考档",
+		note: "适合需要较深推理和独立分析的复杂任务。",
+	},
+	{
+		id: "gemini-4-neon", level: "xhigh",
+		suitability: "多源证据冲突、复杂方案比较和需要更深推理的工作",
+		effort: "更深思考档",
+		note: "仅在任务确实需要更深推理时使用。"
+	},
+	{
+		id: "gemini-4-carbon", level: "high",
+		suitability: "数学科学、复杂工程、关键架构判断和高准确性要求的工作",
+		effort: "最高可用思考档",
+		note: "适合高价值、强推理和严格准确性要求的任务。"
 	},
 ];

@@ -4,7 +4,7 @@ import type {
 	Model,
 	ModelThinkingLevel,
 } from "@earendil-works/pi-ai";
-import { DESIGN_REVIEW_TARGET, type AihotDomainScores, type CandidateKnowledge } from "./knowledge.ts";
+import { type AihotDomainScores, type CandidateKnowledge } from "./knowledge.ts";
 
 const TSGW_PROVIDER = "tsgw";
 
@@ -99,15 +99,13 @@ const KIND_INSTRUCTIONS = [
 ].join("");
 
 const SELECTION_GUIDELINES = [
-	"逐项评估候选的任务适用性；候选按任务匹配程度选择，排列顺序仅用于组织选项。",
-	"AIHOT 分项来自各评测来源的代表配置，只辅助判断任务相关的型号能力。未列分数视为未知。不要仅凭最高分选择模型。",
-	"依据交付物、任务类型与实际输入/工具条件，综合考虑推理难度、证据冲突、跨模块影响、时间和质量要求。",
-	"模型与思考档位共同构成候选，分别依据各型号的档位含义和实际推理需求选择。",
+	"根据任务类型和交付要求选择适用的模型与思考档位。",
+	"涉及文档审核时，先判断完成原任务所需的最低 AIHOT 评分，并将审核门槛设为该评分加 6 分。选择对应领域评分达到审核门槛的可用候选，不要求选择最高评分模型。多个候选同样适用时可以任选；如果没有候选达到审核门槛，则选择对应领域评分最高的可用候选。",
+	"AIHOT 评分相差 3 分以内视为无显著差异。"
 ].join("");
 
 const SELECTION_CONSTRAINTS =
 	"用户显式指定的模型与档位优先执行；指定项不可用时交回主代理处理。" +
-	`正式架构方案或设计文档的独立审阅固定 ${TSGW_PROVIDER}/${DESIGN_REVIEW_TARGET.id}:${DESIGN_REVIEW_TARGET.level}；局部检查与定向复核按其实际交付物分类。` +
 	"双审由主代理按本次要求分别显式安排两次独立复核。";
 
 const SELECTION_INSTRUCTIONS =
@@ -144,6 +142,7 @@ export function buildDelegationContext(
 		run_in_background?: boolean;
 	},
 	candidates: readonly DelegationCandidate[],
+	historyPrompt = "",
 ): ClassifierContext {
 	const task: Record<string, string | boolean | string[]> = { prompt: input.prompt };
 	if (input.description !== undefined) task.description = input.description;
@@ -165,26 +164,22 @@ export function buildDelegationContext(
 			},
 			selection: {
 				type: "choice",
-				instructions: [SELECTION_INSTRUCTIONS, ...modelScoreTable(candidates)].join("\n"),
+				instructions: [SELECTION_INSTRUCTIONS, historyPrompt, ...modelScoreTable(candidates)].filter(Boolean).join("\n"),
 				criteria: selectionCriteria,
 			},
 		},
 	};
 }
 
-/** 校验候选键、档位和固定审阅约束。 */
+/** 校验候选键、档位和双审交接约束。 */
 export function resolveDelegationKeys(
 	kind: unknown,
 	selection: unknown,
 	candidates: readonly DelegationCandidate[],
-	reviewTarget: Pick<DelegationCandidate, "id" | "level">,
 ): DelegationCandidate | undefined {
 	if (typeof kind !== "string" || !(DELEGATION_KINDS as readonly string[]).includes(kind)) return undefined;
 	if (kind === "dual_review" || selection === "unresolved") return undefined;
 	const selected = candidates.find(candidate => candidate.key === selection);
 	if (!selected) return undefined;
-	if (kind === "design_review") {
-		if (selected.id !== reviewTarget.id || selected.level !== reviewTarget.level) return undefined;
-	}
 	return selected;
 }

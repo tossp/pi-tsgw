@@ -62,8 +62,6 @@ const KNOWLEDGE: readonly CandidateKnowledge[] = [
 	{ id: "alpha", level: "high", suitability: "样本 A", effort: "高档", note: "样本说明 A" },
 	{ id: "beta", level: "max", suitability: "样本 B", effort: "深档", note: "样本说明 B" },
 ];
-const REVIEW_TARGET = { id: "review-model", level: "medium" } as const;
-
 test("有效候选：目录、会话型号与显式档位取交集，过滤后生成连续 key", () => {
 	const model = chatModel("alpha");
 	const models = frozen([chatModel("beta"), model, chatModel("unlisted")]);
@@ -188,18 +186,17 @@ test("上下文：state 只含任务与元数据，kind/selection 结构固定�
 	assert.deepEqual(Object.keys(minimalSelection.criteria), ["unresolved"]);
 });
 
-test("解析：要求当前候选键，正式审阅匹配固定型号和档位，双审交回主代理", () => {
+test("解析：要求当前候选键，文档审阅不固定型号，双审交回主代理", () => {
 	const review = candidate("option_0", "review-model", "medium");
 	const wrongLevel = candidate("option_1", "review-model", "high");
 	const worker = candidate("option_2", "worker-model", "low");
 	const candidates = frozen([review, wrongLevel, worker]);
-	assert.equal(resolveDelegationKeys("design_review", "option_0", candidates, REVIEW_TARGET), review);
-	for (const key of ["option_1", "option_2"])
-		assert.equal(resolveDelegationKeys("design_review", key, candidates, REVIEW_TARGET), undefined);
-	assert.equal(resolveDelegationKeys("design_review", "option_2", candidates, { id: "worker-model", level: "low" }), worker);
+	assert.equal(resolveDelegationKeys("design_review", "option_0", candidates), review);
+	assert.equal(resolveDelegationKeys("design_review", "option_1", candidates), wrongLevel);
+	assert.equal(resolveDelegationKeys("design_review", "option_2", candidates), worker);
 	for (const kind of ["inspect", "implement", "debug"])
-		assert.equal(resolveDelegationKeys(kind, "option_2", candidates, REVIEW_TARGET), worker);
+		assert.equal(resolveDelegationKeys(kind, "option_2", candidates), worker);
 	for (const [kind, key] of [["dual_review", "option_0"], ["unknown", "option_0"], ["debug", "unresolved"],
 		["debug", "worker-model"], ["debug", "option_9"], [null, "option_0"], ["debug", 2]])
-		assert.equal(resolveDelegationKeys(kind, key, candidates, REVIEW_TARGET), undefined);
+		assert.equal(resolveDelegationKeys(kind, key, candidates), undefined);
 });
