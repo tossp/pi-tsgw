@@ -271,6 +271,7 @@ export async function registerTsgwProvider(
 			bindStatus(ctx);
 			if ((args.trim() === "status" || !args.trim()) && typeof ctx.ui.custom === "function" && args.trim() === "status") {
 				await magpie.loadPanel(ctx);
+				publishStatus?.();
 				await statusPanel.open(ctx);
 				return;
 			}

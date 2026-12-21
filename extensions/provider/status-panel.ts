@@ -33,6 +33,44 @@ function modelGroups(available: readonly Model[], registered: readonly Model[]):
 	return [...groups.values()];
 }
 
+function magpieInfo(
+	me: MagpieSnapshot<MagpieMe> | undefined,
+	limit: MagpieSnapshot<MagpieLimitInfo> | undefined,
+	usage: MagpieSnapshot<MagpieUsageRequests> | undefined,
+): string[] {
+	const info: string[] = [];
+	if (me) {
+		info.push("/me", ...snapshotLines(me));
+		if (me.data) {
+			const today = me.data.usage.today ?? {};
+			const week = me.data.usage["7d"] ?? {};
+			const month = me.data.usage["30d"] ?? {};
+			info.push(`账户：${me.data.name ?? "未提供"}`, `权限：${me.data.readOnly ? "只读" : "可用"}`,
+				`今日费用：$${(today.cost ?? 0).toFixed(2)}`, `今日调用：${today.calls ?? 0} 次`,
+				`今日 Token：${(today.input ?? 0) + (today.output ?? 0)}`,
+				`7 天费用：$${(week.cost ?? 0).toFixed(2)} · ${week.calls ?? 0} 次`,
+				`30 天费用：$${(month.cost ?? 0).toFixed(2)} · ${month.calls ?? 0} 次`,
+				`可用模型：${me.data.models.length}`,
+				...(me.data.version ? [`网关版本：${me.data.version}`] : []));
+			for (const window of me.data.limits) info.push(`限额 ${window.period ?? "未知"}：$${(window.cost ?? 0).toFixed(2)} / $${(window.costLimit ?? 0).toFixed(2)}，重置 ${window.reset ?? "未知"}`);
+		}
+	}
+	if (limit) {
+		info.push("/limit", ...snapshotLines(limit));
+		if (limit.data) info.push(`完整访问：${limit.data.full === true ? "是" : "否"}`, `预算限制：${limit.data.limited === true ? "有" : "无"}`,
+			...(limit.data.heldTo?.length ? [`限制范围：${limit.data.heldTo.join("、")}`] : []),
+			...(limit.data.models?.length ? [`模型规则：${limit.data.models.length} 条`] : []),
+			...(limit.data.expires ? [`过期时间：${limit.data.expires}`] : []));
+	}
+	if (usage) {
+		info.push("/usage/requests", ...snapshotLines(usage));
+		if (usage.data) info.push(`统计周期：${usage.data.period ?? "未知"}`, `调用：${usage.data.calls ?? 0} 次`, `错误：${usage.data.errors ?? 0} 次`,
+			`输入 Token：${usage.data.input ?? 0}`, `输出 Token：${usage.data.output ?? 0}`, `缓存读取：${usage.data.cache_read ?? 0}`,
+			`费用：$${(usage.data.cost ?? 0).toFixed(2)}`, `明细行：${usage.data.rows?.length ?? 0}`);
+	}
+	return info;
+}
+
 export function statusPanelSnapshot(
 	catalog: ReturnType<typeof catalogDiagnosticRows>,
 	magpie: MagpieSnapshot<MagpieMe> | undefined,
@@ -41,38 +79,8 @@ export function statusPanelSnapshot(
 	available: readonly Model[] = [],
 	registered: readonly Model[] = [],
 ) {
-	return {
-		catalog,
-		models: modelGroups(available, registered),
-		...(magpie && { magpie: {
-			info: [...snapshotLines(magpie), ...(magpie.data ? [
-				`账户：${magpie.data.name ?? "未提供"}`,
-				`权限：${magpie.data.readOnly ? "只读" : "可用"}`,
-				`今日费用：$${(magpie.data.usage.today?.cost ?? 0).toFixed(2)}`,
-				`今日调用：${magpie.data.usage.today?.calls ?? 0} 次`,
-				`今日 Token：${(magpie.data.usage.today?.input ?? 0) + (magpie.data.usage.today?.output ?? 0)}`,
-				`7 天费用：$${(magpie.data.usage["7d"]?.cost ?? 0).toFixed(2)}`,
-				`30 天费用：$${(magpie.data.usage["30d"]?.cost ?? 0).toFixed(2)}`,
-				`可用模型：${magpie.data.models.length}`,
-				...(magpie.data.version ? [`网关版本：${magpie.data.version}`] : []),
-			] : []),
-			...(limit ? ["/limit", ...snapshotLines(limit), ...(limit.data ? [
-				`完整访问：${limit.data.full === true ? "是" : "否"}`,
-				`预算限制：${limit.data.limited === true ? "有" : "无"}`,
-				...(limit.data.heldTo?.length ? [`限制范围：${limit.data.heldTo.join("、")}`] : []),
-				...(limit.data.models?.length ? [`模型范围：${limit.data.models.length} 条规则`] : []),
-			] : [])] : []),
-			...(usage ? ["/usage/requests", ...snapshotLines(usage), ...(usage.data ? [
-				`统计周期：${usage.data.period ?? "未知"}`,
-				`调用：${usage.data.calls ?? 0} 次`,
-				`错误：${usage.data.errors ?? 0} 次`,
-				`输入 Token：${usage.data.input ?? 0}`,
-				`输出 Token：${usage.data.output ?? 0}`,
-				`费用：$${(usage.data.cost ?? 0).toFixed(2)}`,
-				`明细行：${usage.data.rows?.length ?? 0}`,
-			] : [])] : []),
-			],
-		} }),
+	return { catalog, models: modelGroups(available, registered),
+		...((magpie || limit || usage) ? { magpie: { info: magpieInfo(magpie, limit, usage) } } : {}),
 	};
 }
 
