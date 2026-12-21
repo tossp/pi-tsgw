@@ -31,14 +31,14 @@ function testCatalogLabels(): void {
 						for (const root of [false, true]) {
 							const state = { ...BASE, source, storedAt, error, loading };
 							const expected = loading
-								? "⏳ TSGW"
+								? "⏳ 🧠42"
 								: error
-									? "🔴 TSGW · 42"
+									? "🔴 🧠42"
 									: !credential || !root
-										? "⚠️ TSGW · 42"
+										? "⚠️ 🧠42"
 										: source === "static" || storedAt !== STORED_AT
-											? "🟡 TSGW · 42"
-											: "🟢 TSGW · 42";
+											? "🟡 🧠42"
+											: "🟢 🧠42";
 							strictEqual(catalogLabel(state, credential, root, NOW), expected);
 						}
 					}
@@ -46,10 +46,10 @@ function testCatalogLabels(): void {
 			}
 		}
 	}
-	strictEqual(catalogLabel({ ...BASE, count: 0 }, true, true, NOW), "🟢 TSGW · 0");
-	strictEqual(catalogLabel({ ...BASE, error: "" }, true, true, NOW), "🟢 TSGW · 42");
+	strictEqual(catalogLabel({ ...BASE, count: 0 }, true, true, NOW), "🟢 🧠0");
+	strictEqual(catalogLabel({ ...BASE, error: "" }, true, true, NOW), "🟢 🧠42");
 	// 错误状态覆盖缺凭据/缺根地址，避免把已知失败误报成仅配置缺失。
-	strictEqual(catalogLabel({ ...BASE, error: "目录刷新失败" }, false, false, NOW), "🔴 TSGW · 42");
+	strictEqual(catalogLabel({ ...BASE, error: "目录刷新失败" }, false, false, NOW), "🔴 🧠42");
 }
 
 function testTtlAndTimestamps(): void {
@@ -65,7 +65,7 @@ function testTtlAndTimestamps(): void {
 			const now = STORED_AT + age;
 			strictEqual(
 				catalogLabel(state, true, true, now),
-				`${fresh ? "🟢" : "🟡"} TSGW · 42`,
+				`${fresh ? "🟢" : "🟡"} 🧠42`,
 			);
 			const diagnostics = catalogDiagnostics(state, OPTIONS, now);
 			match(diagnostics, new RegExp(`缓存状态：${fresh ? "新鲜" : "过期"}`));
@@ -75,27 +75,27 @@ function testTtlAndTimestamps(): void {
 
 	// 启动窗口已统一为默认 24 小时；显式 ttlMs 仅作为状态展示覆盖。
 	const displayTtl = { ...BASE, source: "cache" as const, ttlMs: 2 * TTL };
-	strictEqual(catalogLabel(displayTtl, true, true, STORED_AT + 2 * TTL - 1), "🟢 TSGW · 42");
-	strictEqual(catalogLabel(displayTtl, true, true, STORED_AT + 2 * TTL), "🟡 TSGW · 42");
+	strictEqual(catalogLabel(displayTtl, true, true, STORED_AT + 2 * TTL - 1), "🟢 🧠42");
+	strictEqual(catalogLabel(displayTtl, true, true, STORED_AT + 2 * TTL), "🟡 🧠42");
 	const empty = { ...BASE, count: 0, source: "empty" as const };
-	strictEqual(catalogLabel(empty, true, true, NOW), "🟡 TSGW · 0");
+	strictEqual(catalogLabel(empty, true, true, NOW), "🟡 🧠0");
 	// empty 只表示网关目录缺席：仍可计固定图片，且不能假装网关目录已获取。
 	const imagesOnly = { ...empty, count: 2 };
-	strictEqual(catalogLabel(imagesOnly, true, true, NOW), "🟡 TSGW · 2");
+	strictEqual(catalogLabel(imagesOnly, true, true, NOW), "🟡 🧠2");
 	match(catalogDiagnostics(imagesOnly, OPTIONS, NOW), /目录数量：2/);
 	match(catalogDiagnostics(imagesOnly, OPTIONS, NOW), /目录来源：\S+/);
 
 	// 缺失/无效时间不得冒充新鲜目录，也不应使 ISO 格式化抛错。
 	for (const storedAt of [undefined, NaN, Infinity, -Infinity, -1, 1e20]) {
 		const state = { ...BASE, storedAt };
-		strictEqual(catalogLabel(state, true, true, NOW), "🟡 TSGW · 42");
+		strictEqual(catalogLabel(state, true, true, NOW), "🟡 🧠42");
 		const diagnostics = catalogDiagnostics(state, OPTIONS, NOW);
 		match(diagnostics, /真实获取时间：未知/);
 		match(diagnostics, /缓存状态：未知/);
 	}
 	const epoch = { ...BASE, storedAt: 0 };
-	strictEqual(catalogLabel(epoch, true, true, TTL - 1), "🟢 TSGW · 42");
-	strictEqual(catalogLabel(epoch, true, true, TTL), "🟡 TSGW · 42");
+	strictEqual(catalogLabel(epoch, true, true, TTL - 1), "🟢 🧠42");
+	strictEqual(catalogLabel(epoch, true, true, TTL), "🟡 🧠42");
 	match(catalogDiagnostics(epoch, OPTIONS, 0), /1970-01-01T00:00:00\.000Z/);
 
 	// 静态目录没有真实获取时间，即使调用者意外携带 storedAt。
@@ -109,7 +109,7 @@ function testTtlAndTimestamps(): void {
 		strictEqual(catalogLabel(BASE, true, true), catalogLabel(BASE, true, true, NOW));
 		strictEqual(catalogDiagnostics(BASE, OPTIONS), catalogDiagnostics(BASE, OPTIONS, NOW));
 		Date.now = () => STORED_AT + TTL;
-		strictEqual(catalogLabel(BASE, true, true), "🟡 TSGW · 42");
+		strictEqual(catalogLabel(BASE, true, true), "🟡 🧠42");
 		match(catalogDiagnostics(BASE, OPTIONS), /缓存状态：过期/);
 	} finally {
 		Date.now = originalNow;
@@ -133,9 +133,6 @@ function testDiagnostics(): void {
 				match(text, /目录数量：0/);
 				match(text, /目录加载：进行中/);
 				match(text, /错误：网关目录请求超时/);
-				match(text, new RegExp(`配置凭据：${credentialConfigured ? "存在" : "不存在"}`));
-				match(text, new RegExp(`网关地址：${rootConfigured ? "已设置" : "未设置"}`));
-				match(text, new RegExp(`追踪开关：${traceEnabled ? "开" : "关"}`));
 				// 错误与缓存新鲜度独立展示，不把请求错误假称为缓存过期。
 				match(text, /缓存状态：新鲜/);
 			}

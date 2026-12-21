@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { deepStrictEqual, equal, ok, match } from "node:assert/strict";
+import { deepStrictEqual, equal, ok } from "node:assert/strict";
 import { join } from "node:path";
 import type { AgentSession, ExtensionError, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { HostSandbox, TEST_KEY, TEST_ROOT } from "#tsgw/host-test-support.test";
@@ -24,12 +24,12 @@ test("真实 Pi SDK：正常任务最终完成才读取全局卡片，使用宿�
 		globalThis.fetch = async (input, init) => {
 			const request = new Request(input, init);
 			const url = new URL(request.url);
-			if (url.origin === TEST_ROOT && url.pathname === "/v1/magpie/quotas/cards") {
+			if (url.origin === TEST_ROOT && url.pathname === "/v1/magpie/me") {
 				equal(request.method, "GET");
 				equal(request.headers.get("authorization"), `Bearer ${TEST_KEY}`);
 				queries.push(url);
 				read();
-				return Response.json({ object: "list", data: [{ provider: "codex", windows: [{ name: "week", used: 20 }] }] });
+				return Response.json({ name: "synthetic", readOnly: false, limits: [], models: [{ id: "deepseek-flash" }], topModels: [], usage: { today: { calls: 1, cost: 0 }, "7d": {}, "30d": {} }, version: "test" });
 			}
 			return intercepted(request);
 		};
@@ -67,7 +67,7 @@ test("真实 Pi SDK：正常任务最终完成才读取全局卡片，使用宿�
 		await new Promise<void>(resolve => setImmediate(resolve));
 		equal(queries.length, 1);
 		equal(queries[0].searchParams.has("session"), false);
-		match(extension.label()!, /80%/);
+		equal(extension.label(), "💰$0.00");
 		await session.prompt("同一会话60秒内的第二个任务");
 		await new Promise<void>(resolve => setImmediate(resolve));
 		equal(queries.length, 1);

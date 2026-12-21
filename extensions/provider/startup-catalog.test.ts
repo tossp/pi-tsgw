@@ -80,7 +80,7 @@ test("分类启动目录：缓存交集与过滤生效，不额外联网；状�
 			};
 			pi.invoke("session_start", { reason: "startup" }, ctx);
 			try {
-				match(label, new RegExp(`· ${provider.models.length}`));
+				match(label, new RegExp(`🧠${provider.models.length}`));
 				equal(calls, 0, "新鲜缓存不启动后台网络恢复");
 				equal(pi.activeTools.includes("tsgw_search"), false);
 			} finally {

@@ -17,6 +17,7 @@ import { registerVideoTools } from "#tsgw/video/tools";
 import {
 	DEFAULT_ROOT,
 	PROVIDER_ID,
+	modelsForRoot,
 	normalizeRoot,
 	type ModelFilter,
 } from "#tsgw/models/catalog";
@@ -140,7 +141,9 @@ export async function registerTsgwProvider(
 		onChange: () => publishStatus?.() });
 	const statusPanel = createStatusPanel(pi, () => statusPanelSnapshot(
 		catalogDiagnosticRows(catalog, { credentialConfigured, rootConfigured, traceEnabled }),
-		magpie.cardsSnapshot(),
+		magpie.meSnapshot(),
+		latestModels,
+		modelsForRoot(root, modelFilter),
 	));
 	const coordinator = createCatalogCoordinator({
 		begin: () => directory.beginRefresh(),
@@ -257,24 +260,23 @@ export async function registerTsgwProvider(
 		handler: async (_args, ctx) => refreshCatalog(ctx),
 	});
 	pi.registerCommand("tsgw", {
-		description: "TSGW 模型目录、Magpie 状态与额度（status 打开只读面板）",
+		description: "TSGW 模型目录与 Magpie 状态页面",
 		handler: async (args, ctx) => {
 			if (!ctx.hasUI) return;
 			const lifecycle = lifecycleRevision;
 			bindStatus(ctx);
-			if (args.trim() === "status" && ctx.mode === "tui") {
+			if ((args.trim() === "status" || !args.trim()) && typeof ctx.ui.custom === "function" && args.trim() === "status") {
 				await statusPanel.open(ctx);
 				return;
 			}
+			if (args.trim() === "refresh") { await refreshCatalog(ctx); return; }
 			const choice = await ctx.ui.select("TSGW", ["刷新模型目录", "查看状态与诊断", ...magpie.choices()]);
 			if (lifecycle !== lifecycleRevision) return;
 			if (choice === "刷新模型目录") await refreshCatalog(ctx);
-			if (choice && magpie.choices().includes(choice)) await magpie.handle(choice, ctx);
-			if (choice === "查看状态与诊断") {
-				bindStatus(ctx);
-				const diagnostics = catalogDiagnostics(catalog,
-					{ credentialConfigured, rootConfigured, traceEnabled });
-				await ctx.ui.select("TSGW 状态与诊断（选择任一行关闭）", diagnostics.split("\n"));
+			else if (choice && magpie.choices().includes(choice)) await magpie.handle(choice, ctx);
+			else if (choice === "查看状态与诊断") {
+				const diagnostics = catalogDiagnostics(catalog, { credentialConfigured, rootConfigured, traceEnabled });
+				await ctx.ui.select("TSGW 状态与诊断（选择任一行关闭）", diagnostics.split("\\n"));
 			}
 		},
 	});

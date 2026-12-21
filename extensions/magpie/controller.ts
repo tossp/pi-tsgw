@@ -3,14 +3,13 @@ import { normalizeRoot, PROVIDER_ID } from "#tsgw/models/catalog";
 import { gatewayModelCacheScope } from "#tsgw/models/gateway-catalog";
 import type { GatewayCatalogService } from "#tsgw/models/gateway-catalog-service";
 import { getMagpieService, type MagpieRequest, type MagpieService, type MagpieSnapshot } from "./service.ts";
-import type { MagpieCard } from "./data.ts";
-import { chooseRefresh, showStatus, showCards, unchangedReadTimes } from "./ui.ts";
-import { quotaSummary } from "./summary.ts";
+import type { MagpieLimitInfo, MagpieMe, MagpieUsageRequests } from "./me.ts";
+import { showLimit, showMe, showUsage, bottomUsageLabel } from "./ui.ts";
 
-const STATUS = "查看 Magpie 状态";
-const CARDS = "查看 Magpie 额度";
-const RELOAD = "重新读取卡片";
-const REFRESH = "刷新上游额度";
+const ME = "查看 Magpie 用量";
+const LIMIT = "查看 Magpie 限制";
+const USAGE = "查看 Magpie 详细用量";
+const RELOAD = "重新读取 Magpie 信息";
 
 export function registerMagpie(pi: ExtensionAPI, options: {
 	root: string;
@@ -86,83 +85,53 @@ export function registerMagpie(pi: ExtensionAPI, options: {
 	}
 
 	pi.on("session_start", (_event, ctx) => {
-		lifetime.abort();
-		lifetime = new AbortController();
-		userRun = false;
-		availableUI = ctx.hasUI;
+		lifetime.abort(); lifetime = new AbortController(); userRun = false; availableUI = ctx.hasUI;
 	});
 	pi.on("session_shutdown", () => { lifetime.abort(); userRun = false; availableUI = false; release(); });
-	pi.on("before_agent_start", (event) => { userRun = event.messageType === "user"; });
-	pi.on("model_select", () => {
-		lifetime.abort();
-		lifetime = new AbortController();
-		options.onChange();
-	});
-	// agent_end 之后宿主可能继续重试；settled 才表示本次任务不会自动续跑。
+	pi.on("before_agent_start", event => { userRun = event.messageType === "user"; });
+	pi.on("model_select", () => { lifetime.abort(); lifetime = new AbortController(); options.onChange(); });
 	pi.on("agent_settled", (event, ctx) => {
-		const normal = userRun;
-		userRun = false;
+		const normal = userRun; userRun = false;
 		if (!normal || event.aborted || !availableUI || ctx.model?.provider !== PROVIDER_ID || !options.gateway()?.isMagpie()) return;
 		try { if (normalizeRoot(ctx.model.baseUrl) !== options.root) return; } catch { return; }
-		const registry = ctx.modelRegistry;
 		const signal = lifetime.signal;
-		void connect(registry, signal).then(async connection => {
+		void connect(ctx.modelRegistry, signal).then(async connection => {
 			if (!connection) return;
-			await connection.service.readCards(connection.request, { automatic: true, signal });
+			await connection.service.readMe(connection.request, { signal });
 			if (!signal.aborted) options.onChange();
 		}).catch(() => { if (!signal.aborted) options.onChange(); });
 	});
 
 	return {
-		choices: () => options.gateway()?.isMagpie() ? [STATUS, CARDS, RELOAD, REFRESH] : [],
-		cardsSnapshot(): MagpieSnapshot<MagpieCard[]> | undefined {
+		choices: () => options.gateway()?.isMagpie() ? [ME, LIMIT, USAGE, RELOAD] : [],
+		meSnapshot(): MagpieSnapshot<MagpieMe> | undefined {
 			if (!options.gateway()?.isMagpie()) return undefined;
-			return currentService()?.cards() ?? {};
+			return currentService()?.me() ?? {};
 		},
 		label(): string | undefined {
 			const service = currentService();
-			if (!service) return;
-			const snapshot = service.cards();
-			if (!snapshot.data) return;
-			const summary = quotaSummary(snapshot.data);
-			if (!summary) return;
-			return snapshot.error ? `${summary}（旧）` : summary;
+			return bottomUsageLabel(service?.me().data);
 		},
 		async handle(choice: string, ctx: ExtensionCommandContext): Promise<void> {
-			if (![STATUS, CARDS, RELOAD, REFRESH].includes(choice) || !ctx.hasUI) return;
-			const ui = ctx.ui;
-			const id = ctx.sessionManager.getSessionId();
-			const registry = ctx.modelRegistry;
+			if (![ME, LIMIT, USAGE, RELOAD].includes(choice) || !ctx.hasUI) return;
 			const signal = lifetime.signal;
 			try {
-				const connection = await connect(registry, signal);
+				const connection = await connect(ctx.modelRegistry, signal);
 				if (!connection) return;
 				const { service, request } = connection;
-				if (choice === STATUS) {
-					const snapshot = await service.readStatus(id, request, { force: true, signal });
-					if (signal.aborted || !service.valid()) return;
-					options.onChange();
-					await showStatus(ui, snapshot, signal);
+				let me = service.me();
+				if (choice === RELOAD || !me.data) me = await service.readMe(request, { force: choice === RELOAD, signal });
+				if (signal.aborted || !service.valid()) return;
+				if (choice === ME || choice === RELOAD) { await showMe(ctx.ui, me, signal); return; }
+				if (choice === LIMIT) {
+					const snapshot = await service.readLimit(request, { force: true, signal });
+					await showLimit(ctx.ui, snapshot as MagpieSnapshot<MagpieLimitInfo>, signal);
 					return;
 				}
-				let snapshot = await service.readCards(request, { force: choice === RELOAD, signal });
-				if (signal.aborted || !service.valid()) return;
-				if (choice === REFRESH) {
-					if (snapshot.status === 401 || snapshot.status === 403) {
-						ui.notify(snapshot.error!, "error");
-						return;
-					}
-					const selection = await chooseRefresh(ui, snapshot.data ?? [], signal);
-					if (!selection || signal.aborted || !service.valid()) return;
-					const before = snapshot.data;
-					snapshot = await service.refreshCards(request, selection.target, signal);
-					if (signal.aborted || !service.valid()) return;
-					if (!snapshot.error) ui.notify(unchangedReadTimes(before, snapshot.data)
-						? "刷新请求已返回，读数时间未变化或未提供。" : "刷新请求已返回，请核对各卡片读数时间。", "info");
-				}
-				await showCards(ui, snapshot, signal);
+				const snapshot = await service.readUsage(request, { force: true, signal });
+				await showUsage(ctx.ui, snapshot as MagpieSnapshot<MagpieUsageRequests>, signal);
 			} catch (error) {
-				if (!signal.aborted) ui.notify(error instanceof Error ? error.message : "Magpie 操作失败。", "error");
+				if (!signal.aborted) ctx.ui.notify(error instanceof Error ? error.message : "Magpie 操作失败。", "error");
 			}
 		},
 	};

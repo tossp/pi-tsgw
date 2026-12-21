@@ -46,8 +46,8 @@ export function catalogLabel(
 	rootConfigured: boolean,
 	now = Date.now(),
 ): string {
-	if (state.loading) return "⏳ TSGW";
-	const suffix = `TSGW · ${state.count}`;
+	if (state.loading) return `⏳ 🧠${state.count}`;
+	const suffix = `🧠${state.count}`;
 	if (state.error) return `🔴 ${suffix}`;
 	if (!credentialConfigured || !rootConfigured) return `⚠️ ${suffix}`;
 	if (freshness(state, now) !== "新鲜") return `🟡 ${suffix}`;
@@ -71,9 +71,7 @@ export function catalogDiagnosticRows(state: CatalogStatus, options: CatalogDiag
 		{ label: "真实获取时间", value: time === undefined ? "未知" : new Date(time).toISOString() },
 		{ label: "缓存状态", value: freshness(state, now) },
 		{ label: "错误", value: state.error || "无" },
-		{ label: "配置凭据", value: options.credentialConfigured ? "存在" : "不存在" },
-		{ label: "网关地址", value: options.rootConfigured ? "已设置" : "未设置" },
-		{ label: "追踪开关", value: options.traceEnabled ? "开" : "关" },
+		...(options.traceEnabled ? [{ label: "追踪", value: "开" }] : []),
 	];
 }
 
