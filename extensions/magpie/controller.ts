@@ -108,6 +108,25 @@ export function registerMagpie(pi: ExtensionAPI, options: {
 			if (!options.gateway()?.isMagpie()) return undefined;
 			return currentService()?.me() ?? {};
 		},
+		limitSnapshot(): MagpieSnapshot<MagpieLimitInfo> | undefined {
+			if (!options.gateway()?.isMagpie()) return undefined;
+			return currentService()?.limit() ?? {};
+		},
+		usageSnapshot(): MagpieSnapshot<MagpieUsageRequests> | undefined {
+			if (!options.gateway()?.isMagpie()) return undefined;
+			return currentService()?.usage() ?? {};
+		},
+		async loadPanel(ctx: ExtensionCommandContext): Promise<void> {
+			const connection = await connect(ctx.modelRegistry, lifetime.signal);
+			if (!connection) return;
+			const { service, request } = connection;
+			await Promise.all([
+				service.readMe(request, { signal: lifetime.signal }),
+				service.readLimit(request, { signal: lifetime.signal }),
+				service.readUsage(request, { signal: lifetime.signal }),
+			]);
+			if (!lifetime.signal.aborted) options.onChange();
+		},
 		label(): string | undefined {
 			const service = currentService();
 			return bottomUsageLabel(service?.me().data);

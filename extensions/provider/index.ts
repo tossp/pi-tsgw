@@ -17,7 +17,7 @@ import { registerVideoTools } from "#tsgw/video/tools";
 import {
 	DEFAULT_ROOT,
 	PROVIDER_ID,
-	modelsForRoot,
+	modelsForRootWithVendorName,
 	normalizeRoot,
 	type ModelFilter,
 } from "#tsgw/models/catalog";
@@ -139,12 +139,15 @@ export async function registerTsgwProvider(
 	catalog = directory.status();
 	const magpie = registerMagpie(pi, { root, gateway: directory.gateway,
 		onChange: () => publishStatus?.() });
-	const statusPanel = createStatusPanel(pi, () => statusPanelSnapshot(
+	let statusPanel: ReturnType<typeof createStatusPanel>;
+	const statusSnapshot = () => statusPanelSnapshot(
 		catalogDiagnosticRows(catalog, { credentialConfigured, rootConfigured, traceEnabled }),
 		magpie.meSnapshot(),
+		magpie.limitSnapshot(),
+		magpie.usageSnapshot(),
 		latestModels,
-		modelsForRoot(root, modelFilter),
-	));
+		modelsForRootWithVendorName(root, modelFilter),
+	);
 	const coordinator = createCatalogCoordinator({
 		begin: () => directory.beginRefresh(),
 		inspect: () => ({ networkAttempted: directory.networkAttempted(),
@@ -255,6 +258,7 @@ export async function registerTsgwProvider(
 			ctx.ui.notify(catalogFailureMessage(catalog.source !== "empty"), "error");
 		}
 	};
+	statusPanel = createStatusPanel(pi, statusSnapshot, ctx => { void refreshCatalog(ctx); });
 	pi.registerCommand("tsgw-refresh", {
 		description: "强制刷新 TSGW 网关模型目录",
 		handler: async (_args, ctx) => refreshCatalog(ctx),
@@ -266,6 +270,7 @@ export async function registerTsgwProvider(
 			const lifecycle = lifecycleRevision;
 			bindStatus(ctx);
 			if ((args.trim() === "status" || !args.trim()) && typeof ctx.ui.custom === "function" && args.trim() === "status") {
+				await magpie.loadPanel(ctx);
 				await statusPanel.open(ctx);
 				return;
 			}

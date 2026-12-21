@@ -28,9 +28,15 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, c
 	return node;
 }
 
-function updatePage(main: HTMLElement, props: WebStatusPanelProps): void {
+function updatePage(main: HTMLElement, props: WebStatusPanelProps, send: (message: unknown) => void): void {
 	const directory = element("section");
-	directory.append(element("h2", "目录状态"));
+	const directoryHeader = element("div");
+	directoryHeader.append(element("h2", "目录状态"));
+	const refresh = element("button", "刷新模型");
+	refresh.type = "button";
+	refresh.addEventListener("click", () => send({ type: "refresh-models" }));
+	directoryHeader.append(refresh);
+	directory.append(directoryHeader);
 	const fields = element("dl", undefined, "catalog");
 	for (const { label, value } of props.catalog) {
 		const field = element("div");
@@ -71,7 +77,7 @@ function updatePage(main: HTMLElement, props: WebStatusPanelProps): void {
 	main.replaceChildren(directory, models, magpie);
 }
 
-export default function statusCard(card: { el: HTMLElement; props: WebStatusPanelProps }) {
+export default function statusCard(card: { el: HTMLElement; props: WebStatusPanelProps; send: (message: unknown) => void }) {
 	const main = element("main");
 	card.el.replaceChildren(element("style", css), main);
 	let previous = "";
@@ -79,7 +85,7 @@ export default function statusCard(card: { el: HTMLElement; props: WebStatusPane
 		const json = JSON.stringify(next.props);
 		if (json === previous) return;
 		previous = json;
-		updatePage(main, next.props);
+		updatePage(main, next.props, card.send);
 	}
 	update(card);
 	return { update };

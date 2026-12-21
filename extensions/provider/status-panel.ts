@@ -3,20 +3,16 @@ import { replaceControlCharacters, stripTerminalSequences, wrapTextWithAnsi } fr
 import { snapshotLines } from "#tsgw/magpie/ui";
 import type { MagpieMe } from "#tsgw/magpie/me";
 import type { MagpieSnapshot } from "#tsgw/magpie/service";
+import type { MagpieLimitInfo, MagpieUsageRequests } from "#tsgw/magpie/me";
 import type { catalogDiagnosticRows } from "./status.ts";
 
 export const STATUS_PANEL_COMMAND = "/tsgw status";
 const TITLE = "TSGW 状态与模型";
 const MAX_WEB_PROPS_LENGTH = 64 * 1024;
 
-type Model = ProviderModelConfig & { type?: string };
+type Model = ProviderModelConfig & { type?: string; vendorName?: string };
 interface ModelChip { id: string; name: string; available: boolean; type?: string; }
 interface ModelGroup { vendor: string; models: ModelChip[]; }
-
-function vendorOf(id: string): string {
-	const slash = id.indexOf("/");
-	return slash > 0 ? id.slice(0, slash) : id.split("-")[0] || "其他";
-}
 
 function modelName(model: Model): string {
 	return typeof model.name === "string" && model.name.trim() ? model.name : model.id;
@@ -27,8 +23,9 @@ function modelGroups(available: readonly Model[], registered: readonly Model[]):
 	const all = [...registered];
 	for (const model of available) if (!all.some(item => item.id === model.id)) all.push(model);
 	const groups = new Map<string, ModelGroup>();
+	const vendorById = new Map(registered.map(model => [model.id, model.vendorName]));
 	for (const model of all) {
-		const vendor = vendorOf(model.id);
+		const vendor = model.vendorName ?? vendorById.get(model.id) ?? "其他";
 		let group = groups.get(vendor);
 		if (!group) { group = { vendor, models: [] }; groups.set(vendor, group); }
 		group.models.push({ id: model.id, name: modelName(model), available: availableIds.has(model.id), type: model.type });
@@ -39,6 +36,8 @@ function modelGroups(available: readonly Model[], registered: readonly Model[]):
 export function statusPanelSnapshot(
 	catalog: ReturnType<typeof catalogDiagnosticRows>,
 	magpie: MagpieSnapshot<MagpieMe> | undefined,
+	limit: MagpieSnapshot<MagpieLimitInfo> | undefined = undefined,
+	usage: MagpieSnapshot<MagpieUsageRequests> | undefined = undefined,
 	available: readonly Model[] = [],
 	registered: readonly Model[] = [],
 ) {
@@ -47,10 +46,32 @@ export function statusPanelSnapshot(
 		models: modelGroups(available, registered),
 		...(magpie && { magpie: {
 			info: [...snapshotLines(magpie), ...(magpie.data ? [
+				`账户：${magpie.data.name ?? "未提供"}`,
+				`权限：${magpie.data.readOnly ? "只读" : "可用"}`,
 				`今日费用：$${(magpie.data.usage.today?.cost ?? 0).toFixed(2)}`,
 				`今日调用：${magpie.data.usage.today?.calls ?? 0} 次`,
+				`今日 Token：${(magpie.data.usage.today?.input ?? 0) + (magpie.data.usage.today?.output ?? 0)}`,
+				`7 天费用：$${(magpie.data.usage["7d"]?.cost ?? 0).toFixed(2)}`,
+				`30 天费用：$${(magpie.data.usage["30d"]?.cost ?? 0).toFixed(2)}`,
 				`可用模型：${magpie.data.models.length}`,
-			] : [])],
+				...(magpie.data.version ? [`网关版本：${magpie.data.version}`] : []),
+			] : []),
+			...(limit ? ["/limit", ...snapshotLines(limit), ...(limit.data ? [
+				`完整访问：${limit.data.full === true ? "是" : "否"}`,
+				`预算限制：${limit.data.limited === true ? "有" : "无"}`,
+				...(limit.data.heldTo?.length ? [`限制范围：${limit.data.heldTo.join("、")}`] : []),
+				...(limit.data.models?.length ? [`模型范围：${limit.data.models.length} 条规则`] : []),
+			] : [])] : []),
+			...(usage ? ["/usage/requests", ...snapshotLines(usage), ...(usage.data ? [
+				`统计周期：${usage.data.period ?? "未知"}`,
+				`调用：${usage.data.calls ?? 0} 次`,
+				`错误：${usage.data.errors ?? 0} 次`,
+				`输入 Token：${usage.data.input ?? 0}`,
+				`输出 Token：${usage.data.output ?? 0}`,
+				`费用：$${(usage.data.cost ?? 0).toFixed(2)}`,
+				`明细行：${usage.data.rows?.length ?? 0}`,
+			] : [])] : []),
+			],
 		} }),
 	};
 }
@@ -75,7 +96,7 @@ function panelLines(snapshot: StatusPanelSnapshot): string[] {
 	];
 }
 
-export function createStatusPanel(pi: ExtensionAPI, snapshot: () => StatusPanelSnapshot) {
+export function createStatusPanel(pi: ExtensionAPI, snapshot: () => StatusPanelSnapshot, refresh: (ctx: ExtensionCommandContext) => void) {
 	let redraw: (() => void) | undefined;
 	return {
 		update: () => redraw?.(),
@@ -91,6 +112,10 @@ export function createStatusPanel(pi: ExtensionAPI, snapshot: () => StatusPanelS
 						entry: "./extensions/provider/web/status-panel.ts",
 						placement: "panel",
 						props: (): WebStatusPanelProps => JSON.stringify(view).length <= MAX_WEB_PROPS_LENGTH ? view : { catalog: view.catalog, models: [], modelsTooLarge: true },
+						onMessage: (message: unknown) => {
+							if (typeof message === "object" && message !== null &&
+								(message as { type?: unknown }).type === "refresh-models") refresh(ctx);
+						},
 					});
 					return {
 						capturesViewportInput: true,

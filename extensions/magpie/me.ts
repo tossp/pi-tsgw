@@ -53,6 +53,7 @@ export interface MagpieMe extends Record<string, unknown> {
 
 export interface MagpieLimitInfo extends Record<string, unknown> {
 	key?: string;
+	full?: boolean;
 	limited?: boolean;
 	limits?: MagpieLimit[];
 	limit?: MagpieLimit;

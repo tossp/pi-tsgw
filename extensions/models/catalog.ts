@@ -109,6 +109,28 @@ export function modelsForRoot(
 	return filterModels(models, filter);
 }
 
+/** 状态页使用的模型目录，保留固定登记来源的厂商名称字段。 */
+export function modelsForRootWithVendorName(
+	root: string,
+	filter?: ModelFilter,
+): (ProviderModelConfig & { vendorName: string })[] {
+	const models = [
+		...deepseekModels(root).map(model => ({ ...model, vendorName: "DeepSeek" })),
+		...glmModels(root).map(model => ({ ...model, vendorName: "GLM" })),
+		...mimoModels(root).map(model => ({ ...model, vendorName: "小米" })),
+		...minimaxModels(root).map(model => ({ ...model, vendorName: "MiniMax" })),
+		...kimiModels(root).map(model => ({ ...model, vendorName: "Kimi" })),
+		...longcatModels(root).map(model => ({ ...model, vendorName: "LongCat" })),
+		...qwenModels(root).map(model => ({ ...model, vendorName: "Qwen" })),
+		...hunyuanModels(root).map(model => ({ ...model, vendorName: "混元" })),
+		...openaiModels(root).map(model => ({ ...model, vendorName: "OpenAI" })),
+		...geminiModels(root).map(model => ({ ...model, vendorName: "Google" })),
+		...anthropicModels(root).map(model => ({ ...model, vendorName: "Anthropic" })),
+		...grokModels(root).map(model => ({ ...model, vendorName: "Grok" })),
+	];
+	return filterModels(models, filter);
+}
+
 /** 网关允许精确 ID 或带厂商前缀的同名 ID，匹配区分大小写。 */
 function gatewayHasModel(gatewayIds: ReadonlySet<string>, id: string): boolean {
 	if (gatewayIds.has(id)) return true;
