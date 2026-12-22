@@ -169,12 +169,12 @@ for (const model of minimaxModels(root)) {
 	equal(model.thinkingLevelMap?.off, minimaxEffortIds.includes(model.id) ? null : undefined);
 }
 
-const kimiIds = ["k3.1-pro", "k3", "k3-256k", "kimi-for-coding"];
+const kimiIds = ["k3.1-pro", "k3", "k3.2-flash", "k3-256k", "kimi-for-coding"];
 coverage(kimiIds, kimiThinking, kimiModels(root));
 for (const model of kimiModels(root).filter(model => model.id !== "kimi-for-coding")) {
 	equal(model.maxTokens, model.id === "k3.1-pro" ? 1048576 : 131072);
 	equal(model.thinkingLevelMap?.off, null);
-	equal(model.contextWindow, model.id === "k3.1-pro" ? 1048576 : model.id === "k3" ? 1000000 : 262144);
+	equal(model.contextWindow, model.id === "k3.1-pro" ? 1048576 : ["k3", "k3.2-flash"].includes(model.id) ? 1000000 : 262144);
 	for (const level of levels) {
 		const result = apply(kimiThinking, model.id, level, { ...base(), thinking: { type: "disabled" } });
 		equal(Object.hasOwn(result, "thinking"), false);

@@ -66,6 +66,12 @@ export function kimiModels(root: string): ProviderModelConfig[] {
 		k3,
 		{
 			...k3,
+			id: "k3.2-flash",
+			name: "Kimi K3.2 Flash",
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		},
+		{
+			...k3,
 			id: "k3-256k",
 			name: "Kimi K3 (256K)",
 			contextWindow: 262144,
@@ -107,6 +113,7 @@ function applyKimiEffort(writer: PayloadWriter, level: ThinkingLevel, offEffort:
 export const kimiThinking: Record<string, ThinkingApplier> = {
 	"k3.1-pro": (w, c) => applyKimiEffort(w, c.thinkingLevel),
 	k3: (w, c) => applyKimiEffort(w, c.thinkingLevel),
+	"k3.2-flash": (w, c) => applyKimiEffort(w, c.thinkingLevel),
 	"k3-256k": (w, c) => applyKimiEffort(w, c.thinkingLevel),
 	"kimi-for-coding": (w, c) => applyKimiEffort(w, c.thinkingLevel, "none"),
 };
