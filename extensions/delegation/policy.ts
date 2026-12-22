@@ -142,7 +142,6 @@ export function buildDelegationContext(
 		run_in_background?: boolean;
 	},
 	candidates: readonly DelegationCandidate[],
-	historyPrompt = "",
 ): ClassifierContext {
 	const task: Record<string, string | boolean | string[]> = { prompt: input.prompt };
 	if (input.description !== undefined) task.description = input.description;
@@ -164,7 +163,7 @@ export function buildDelegationContext(
 			},
 			selection: {
 				type: "choice",
-				instructions: [SELECTION_INSTRUCTIONS, historyPrompt, ...modelScoreTable(candidates)].filter(Boolean).join("\n"),
+				instructions: [SELECTION_INSTRUCTIONS, ...modelScoreTable(candidates)].join("\n"),
 				criteria: selectionCriteria,
 			},
 		},

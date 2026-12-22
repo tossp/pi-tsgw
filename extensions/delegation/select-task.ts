@@ -7,10 +7,9 @@ import {
 import type { DelegationFailureKind } from "./failure.ts";
 import { abortable, selectInStages, type SelectionError, type SelectionSource } from "./selection-race.ts";
 import { DELEGATION_KNOWLEDGE, DELEGATION_MODEL_SCORES } from "./knowledge.ts";
-import { appendSelectionHistory, readSelectionHistory, selectionHistoryPrompt } from "./selection-history.ts";
 
 export const SELECTION_TIMEOUT_MS = 15_000;
-const MAX_CONTEXT_BYTES = 28 * 1024;
+const MAX_CONTEXT_BYTES = 128 * 1024;
 
 export type Decision = {
 	status: "selected" | "blocked";
@@ -65,10 +64,9 @@ export async function selectTaskModel(
 		};
 		const available = await candidates();
 		if (!available.length) return failure("没有符合选型规则和当前目录/会话范围的聊天模型。", "unavailable");
-		const history = readSelectionHistory();
-		const context = buildDelegationContext(task, available, selectionHistoryPrompt(history));
+		const context = buildDelegationContext(task, available);
 		if (Buffer.byteLength(JSON.stringify(context), "utf8") > MAX_CONTEXT_BYTES)
-			return failure("选型材料超过 28 KiB，请精简提示词或显式指定模型；未截断任务。", "invalid_input");
+			return failure("选型材料超过 128 KiB，请精简提示词或显式指定模型；未截断任务。", "invalid_input");
 		const result = await selectInStages(registry, context, available, {
 			models, signal, deadlineMs,
 			onStart: source => { chatModelIds.push(source.model); },
@@ -84,13 +82,6 @@ export async function selectTaskModel(
 		if (Date.now() >= deadlineMs) return failure("分类选型超时（15 秒上限）。", "timeout");
 		if (!current.some(candidate => candidate.model === selected.model))
 			return failure("选定模型或思考档位已不在当前可用候选中。", "model_unavailable");
-		appendSelectionHistory({
-			prompt: task.prompt,
-			...(task.description !== undefined ? { description: task.description } : {}),
-			kind,
-			model: selected.model,
-			at: new Date().toISOString(),
-		});
 		return { status: "selected", model: selected.model,
 			selectionSource: source,
 			...(chatModelIds.length ? { chatModel: chatModelIds[0], chatModels: [...chatModelIds] } : {}),
