@@ -27,6 +27,9 @@ jobs:
 
       # 发布前完整验证
       - run: npm test
+      - run: npm exec -- tsc -p tsconfig.json
+      - name: 验证发布包文件清单
+        run: npm pack --dry-run --json | node scripts/check-package.mjs
 
       - run: npm publish --provenance --access public
 
