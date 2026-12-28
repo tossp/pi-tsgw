@@ -10,7 +10,6 @@ import {
 	VERSION,
 } from "@earendil-works/pi-coding-agent";
 import { join } from "node:path";
-import { registerGatewayTracing } from "./tracing.ts";
 import { registerMagpie } from "#tsgw/magpie/controller";
 import { registerAudioTools } from "#tsgw/audio/tools";
 import { registerVideoTools } from "#tsgw/video/tools";
@@ -104,7 +103,6 @@ export async function registerTsgwProvider(
 	registerVideoTools(pi, root);
 	const imagesEnabled = supportsImageModels(VERSION);
 	const classifiersEnabled = supportsClassifierModels(VERSION);
-	const traceEnabled = settings.traceHeaders !== false;
 	const modelFilter: ModelFilter = {
 		include: settings.includeModels,
 		exclude: settings.excludeModels,
@@ -141,7 +139,7 @@ export async function registerTsgwProvider(
 		onChange: () => publishStatus?.() });
 	let statusPanel: ReturnType<typeof createStatusPanel>;
 	const statusSnapshot = () => statusPanelSnapshot(
-		catalogDiagnosticRows(catalog, { credentialConfigured, rootConfigured, traceEnabled }),
+		catalogDiagnosticRows(catalog, { credentialConfigured, rootConfigured }),
 		magpie.meSnapshot(),
 		magpie.limitSnapshot(),
 		magpie.usageSnapshot(),
@@ -281,7 +279,7 @@ export async function registerTsgwProvider(
 			if (choice === "刷新模型目录") await refreshCatalog(ctx);
 			else if (choice && magpie.choices().includes(choice)) await magpie.handle(choice, ctx);
 			else if (choice === "查看状态与诊断") {
-				const diagnostics = catalogDiagnostics(catalog, { credentialConfigured, rootConfigured, traceEnabled });
+				const diagnostics = catalogDiagnostics(catalog, { credentialConfigured, rootConfigured });
 				await ctx.ui.select("TSGW 状态与诊断（选择任一行关闭）", diagnostics.split("\\n"));
 			}
 		},
@@ -352,6 +350,4 @@ export async function registerTsgwProvider(
 		// 模型模块统一完成请求改写：厂商思维链策略 + 内置查询工具注入。
 		return applyModelOperations(event.payload, context);
 	});
-
-	if (traceEnabled) registerGatewayTracing(pi, root);
 }

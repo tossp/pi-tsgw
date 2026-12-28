@@ -21,8 +21,7 @@ type HookName =
 	| "message_start"
 	| "model_select"
 	| "thinking_level_select"
-	| "before_provider_request"
-	| "before_provider_headers";
+	| "before_provider_request";
 
 export const STALE_ERROR = "Extension context is stale after runtime replacement";
 export const TEST_ROOT = "https://magpie.example.com";
@@ -192,8 +191,7 @@ export class FakePi {
 			event === "message_start" ||
 			event === "model_select" ||
 			event === "thinking_level_select" ||
-			event === "before_provider_request" ||
-			event === "before_provider_headers"
+			event === "before_provider_request"
 		);
 	}
 }
@@ -254,16 +252,6 @@ export function providerRequest(pi: FakePi, payload: unknown): unknown {
 	return pi.invoke("before_provider_request", {
 		type: "before_provider_request",
 		payload,
-	});
-}
-
-export function providerHeaders(
-	pi: FakePi,
-	headers: Record<string, string | null>,
-): void {
-	pi.invoke("before_provider_headers", {
-		type: "before_provider_headers",
-		headers,
 	});
 }
 

@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import registerTsgw from "../../index.ts";
 import { PROVIDER_ID } from "#tsgw/models/catalog";
 import { OPENAI_IMAGE_MODEL_IDS } from "#tsgw/models/vendors/openai";
-import { FakeContext, FakePi, createPi, createPiWithCatalog, sessionStart, agentStart, providerRequest, providerHeaders, withAgentDir, STALE_ERROR, TEST_ROOT, TSGW_SOL, TSGW_DEEPSEEK, TSGW_GLM } from "#tsgw/test-support.test";
+import { FakeContext, FakePi, createPi, createPiWithCatalog, sessionStart, agentStart, providerRequest, withAgentDir, STALE_ERROR, TEST_ROOT, TSGW_SOL, TSGW_DEEPSEEK, TSGW_GLM } from "#tsgw/test-support.test";
 
 async function testChatCompletionsCompatibility(): Promise<void> {
 	const pi = await createPiWithCatalog();
@@ -54,7 +54,7 @@ async function testTsSearchRegistration(): Promise<void> {
 
 async function testSafeProviderHooksAfterContextStales(): Promise<void> {
 	const pi = await createPi({
-		tsgw: { traceHeaders: true, tsSearch: "cached" },
+		tsgw: { tsSearch: "cached" },
 	});
 	const sessionContext = new FakeContext(TSGW_SOL, "high");
 	sessionStart(pi, sessionContext);
@@ -123,28 +123,15 @@ async function testLifecycleStateUpdates(): Promise<void> {
 	deepStrictEqual(providerRequest(pi, {}), {});
 }
 
-async function testNoStateAndTraceLimits(): Promise<void> {
-	const pi = await createPi({ tsgw: { traceHeaders: false } });
+async function testNoState(): Promise<void> {
+	const pi = await createPi();
 	const payload = { untouched: true };
 	strictEqual(providerRequest(pi, payload), undefined);
-	// 显式关闭 trace 时，不注册 before_provider_headers 钩子。
-	equal(pi.has("before_provider_headers"), false);
-}
-
-async function testTraceHeaderSettings(): Promise<void> {
-	const pi = await createPi();
-	equal(pi.has("before_provider_headers"), true, "未配置时默认开启追踪头");
-	equal((await createPi({ tsgw: { traceHeaders: true } })).has("before_provider_headers"), true);
-
-	// 尚未启动会话，不读取缺失或过期的宿主上下文。
-	const empty: Record<string, string | null> = {};
-	providerHeaders(pi, empty);
-	deepStrictEqual(empty, {});
 }
 
 async function testOldInstanceCallbacksKeepOwnSnapshot(): Promise<void> {
 	const oldPi = await createPi({
-		tsgw: { traceHeaders: true, tsSearch: "cached" },
+		tsgw: { tsSearch: "cached" },
 	});
 	const oldContext = new FakeContext(TSGW_SOL, "high");
 	sessionStart(oldPi, oldContext);
@@ -421,8 +408,7 @@ async function main(): Promise<void> {
 	await testTsSearchRegistration();
 	await testSafeProviderHooksAfterContextStales();
 	await testLifecycleStateUpdates();
-	await testNoStateAndTraceLimits();
-	await testTraceHeaderSettings();
+	await testNoState();
 	await testOldInstanceCallbacksKeepOwnSnapshot();
 	await testSettingsConfig();
 	await testDynamicModelRefresh();

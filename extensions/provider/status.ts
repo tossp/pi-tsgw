@@ -57,7 +57,6 @@ export function catalogLabel(
 interface CatalogDiagnosticsOptions {
 	credentialConfigured: boolean;
 	rootConfigured: boolean;
-	traceEnabled: boolean;
 }
 
 /** 纯展示：只接受配置是否存在，不读取配置，也不接收密钥或地址。 */
@@ -71,7 +70,6 @@ export function catalogDiagnosticRows(state: CatalogStatus, options: CatalogDiag
 		{ label: "真实获取时间", value: time === undefined ? "未知" : new Date(time).toISOString() },
 		{ label: "缓存状态", value: freshness(state, now) },
 		{ label: "错误", value: state.error || "无" },
-		...(options.traceEnabled ? [{ label: "追踪", value: "开" }] : []),
 	];
 }
 

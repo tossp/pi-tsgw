@@ -202,9 +202,6 @@ test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规�
 		assert.equal(sandbox.requests.length, 3);
 		assert.equal(searchTool(sandbox.requests[2]!).external_web_access, true);
 		for (const request of sandbox.requests) {
-			assert.equal(request.headers.get("X-Magpie-Session"), session.sessionManager.getSessionId());
-		}
-		for (const request of sandbox.requests) {
 			const body = JSON.stringify(request.body);
 			const encodedRules = JSON.stringify(MEMORY_RULES).slice(1, -1);
 			assert.equal(body.split(encodedRules).length - 1, 1,

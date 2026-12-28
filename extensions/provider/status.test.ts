@@ -12,7 +12,6 @@ const NOW = STORED_AT + 1_000;
 const OPTIONS = {
 	credentialConfigured: true,
 	rootConfigured: true,
-	traceEnabled: false,
 };
 const BASE: CatalogStatus = Object.freeze({
 	count: 42,
@@ -126,16 +125,14 @@ function testDiagnostics(): void {
 	}
 	for (const credentialConfigured of [false, true]) {
 		for (const rootConfigured of [false, true]) {
-			for (const traceEnabled of [false, true]) {
-				const options = Object.freeze({ credentialConfigured, rootConfigured, traceEnabled });
-				const state = Object.freeze({ ...BASE, count: 0, loading: true, error: "网关目录请求超时" });
-				const text = catalogDiagnostics(state, options, NOW);
-				match(text, /目录数量：0/);
-				match(text, /目录加载：进行中/);
-				match(text, /错误：网关目录请求超时/);
-				// 错误与缓存新鲜度独立展示，不把请求错误假称为缓存过期。
-				match(text, /缓存状态：新鲜/);
-			}
+			const options = Object.freeze({ credentialConfigured, rootConfigured });
+			const state = Object.freeze({ ...BASE, count: 0, loading: true, error: "网关目录请求超时" });
+			const text = catalogDiagnostics(state, options, NOW);
+			match(text, /目录数量：0/);
+			match(text, /目录加载：进行中/);
+			match(text, /错误：网关目录请求超时/);
+			// 错误与缓存新鲜度独立展示，不把请求错误假称为缓存过期。
+			match(text, /缓存状态：新鲜/);
 		}
 	}
 }
