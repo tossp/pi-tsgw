@@ -9,8 +9,7 @@ export interface AgentInstallation {
 }
 
 /** 沿用 Pi Web 的设置：启用 Agent 工具，按名称停用内置档案，不关闭整个功能。 */
-function disableBuiltInProfiles(directory: string): void {
-	const path = join(directory, "settings.json");
+function prepareAgentSettings(path: string): string {
 	let stored: unknown = {};
 	if (existsSync(path)) {
 		try {
@@ -27,14 +26,16 @@ function disableBuiltInProfiles(directory: string): void {
 	for (const name of ["general-purpose", "explore", "plan"]) {
 		if (!disabled.some(entry => typeof entry === "string" && entry.trim().toLowerCase() === name)) disabled.push(name);
 	}
-	writeFileSync(path, `${JSON.stringify({
+	return `${JSON.stringify({
 		...settings, version: 1, builtInEnabled: true, disabledBuiltIns: disabled,
-	}, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+	}, null, 2)}\n`;
 }
 
-/** 先写当前定义并清理旧定义，再更新宿主设置；不维护额外状态。 */
+/** 先校验设置，避免已知配置错误导致定义被部分更新。 */
 export function installStandardAgents(agentDir: string): AgentInstallation {
 	const directory = join(agentDir, "agents");
+	const settingsPath = join(directory, "settings.json");
+	const settings = prepareAgentSettings(settingsPath);
 	const profiles = standardAgentProfiles();
 	const currentFiles = new Set(profiles.map(profile => `${profile.name}.md`));
 	mkdirSync(directory, { recursive: true });
@@ -47,6 +48,6 @@ export function installStandardAgents(agentDir: string): AgentInstallation {
 		unlinkSync(join(directory, name));
 		removed.push(name);
 	}
-	disableBuiltInProfiles(directory);
+	writeFileSync(settingsPath, settings, { mode: 0o600 });
 	return { directory, installed: [...currentFiles], removed };
 }

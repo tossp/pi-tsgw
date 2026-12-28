@@ -206,6 +206,10 @@ async function testSettingsConfig(): Promise<void> {
 	equal(modelIds.includes("glm-5.3"), true);
 	equal(modelIds.includes("glm-5.2"), false);
 
+	await rejects(createPi({ tsgw: { excludeModels: "*" } }), /tsgw\.excludeModels/);
+	await rejects(createPi({ tsgw: { includeModels: [1] } }), /tsgw\.includeModels/);
+	await rejects(createPi({ tsgw: { baseUrl: 42 } }), /tsgw\.baseUrl/);
+
 	// 忽略格式错误或缺失的 `tsgw` 命名空间。
 	const piBroken = await createPi({ tsgw: "not-an-object" });
 	const brokenProvider = piBroken.providers.find(({ name }) => name === "tsgw");

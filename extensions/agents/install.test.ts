@@ -59,10 +59,14 @@ test("安装启用 Agent 并停用内置档案，保留其他设置且重复安�
 test("无效宿主设置不得被覆盖，安装失败向调用方报告", () => sandbox((agentDir, directory) => {
 	mkdirSync(directory, { recursive: true });
 	const path = join(directory, "settings.json");
+	const obsolete = join(directory, "tsgw-old.md");
+	writeFileSync(obsolete, "原定义");
 	for (const content of ["{", "null", "[]", "false"]) {
 		writeFileSync(path, content);
 		assert.throws(() => installStandardAgents(agentDir));
 		assert.equal(readFileSync(path, "utf8"), content);
+		assert.equal(readFileSync(obsolete, "utf8"), "原定义");
+		assert.equal(existsSync(join(directory, `${standardAgentProfiles()[0]!.name}.md`)), false);
 	}
 }));
 

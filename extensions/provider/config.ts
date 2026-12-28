@@ -14,17 +14,24 @@ export interface TsgwSettings {
 }
 
 export function readTsgwSettings(): TsgwSettings {
+	let raw: unknown;
 	try {
-		const raw: unknown = JSON.parse(
+		raw = JSON.parse(
 			readFileSync(join(getAgentDir(), "settings.json"), "utf8"),
 		);
-		if (raw === null || typeof raw !== "object" || Array.isArray(raw))
-			return {};
-		const tsgw = (raw as { tsgw?: unknown }).tsgw;
-		if (tsgw === null || typeof tsgw !== "object" || Array.isArray(tsgw))
-			return {};
-		return tsgw as TsgwSettings;
 	} catch {
 		return {};
 	}
+	if (!raw || typeof raw !== "object" || !("tsgw" in raw)) return {};
+	const { tsgw } = raw;
+	if (!tsgw || typeof tsgw !== "object" || Array.isArray(tsgw)) return {};
+	const settings = tsgw as Record<string, unknown>;
+	if (settings.baseUrl !== undefined && typeof settings.baseUrl !== "string")
+		throw new Error("settings.json 中的 tsgw.baseUrl 必须是字符串。");
+	for (const key of ["includeModels", "excludeModels"]) {
+		const patterns = settings[key];
+		if (patterns !== undefined && (!Array.isArray(patterns) || patterns.some(item => typeof item !== "string")))
+			throw new Error(`settings.json 中的 tsgw.${key} 必须是字符串数组。`);
+	}
+	return settings as TsgwSettings;
 }
