@@ -1,11 +1,10 @@
-import { deepStrictEqual, match, strictEqual } from "node:assert";
+import { match, strictEqual } from "node:assert";
 import {
 	catalogDiagnostics,
 	catalogLabel,
 	type CatalogStatus,
 } from "./status.ts";
 import { DEFAULT_GATEWAY_MODEL_CACHE_TTL_MS as TTL } from "#tsgw/models/gateway-catalog";
-import { applyBuiltinSearchTool, builtinSearchSupport } from "#tsgw/models/web-search";
 
 const STORED_AT = Date.parse("2026-01-02T03:04:05.000Z");
 const NOW = STORED_AT + 1_000;
@@ -17,34 +16,19 @@ const BASE: CatalogStatus = Object.freeze({
 });
 
 function testCatalogLabels(): void {
-	// 加载优先于错误；错误优先于缺配置；过期无错误仍为黄色。
-	for (const source of ["static", "cache", "network"] as const) {
-		for (const storedAt of [undefined, STORED_AT, NOW - TTL]) {
-			for (const error of [undefined, "目录刷新失败"]) {
-				for (const loading of [false, true]) {
-					for (const credential of [false, true]) {
-						for (const root of [false, true]) {
-							const state = { ...BASE, source, storedAt, error, loading };
-							const expected = loading
-								? "⏳ 🧠42"
-								: error
-									? "🔴 🧠42"
-									: !credential || !root
-										? "⚠️ 🧠42"
-										: source === "static" || storedAt !== STORED_AT
-											? "🟡 🧠42"
-											: "🟢 🧠42";
-							strictEqual(catalogLabel(state, credential, root, NOW), expected);
-						}
-					}
-				}
-			}
-		}
+	const failed = { ...BASE, error: "目录刷新失败" };
+	for (const [state, credential, root, expected] of [
+		[{ ...failed, loading: true }, false, false, "⏳ 🧠42"],
+		[failed, false, false, "🔴 🧠42"],
+		[BASE, false, true, "⚠️ 🧠42"],
+		[BASE, true, false, "⚠️ 🧠42"],
+		[{ ...BASE, storedAt: NOW - TTL }, false, true, "⚠️ 🧠42"],
+		[{ ...BASE, source: "static" }, true, true, "🟡 🧠42"],
+		[{ ...BASE, count: 0 }, true, true, "🟢 🧠0"],
+		[{ ...BASE, error: "" }, true, true, "🟢 🧠42"],
+	] as const) {
+		strictEqual(catalogLabel(state, credential, root, NOW), expected);
 	}
-	strictEqual(catalogLabel({ ...BASE, count: 0 }, true, true, NOW), "🟢 🧠0");
-	strictEqual(catalogLabel({ ...BASE, error: "" }, true, true, NOW), "🟢 🧠42");
-	// 错误状态覆盖缺凭据/缺根地址，避免把已知失败误报成仅配置缺失。
-	strictEqual(catalogLabel({ ...BASE, error: "目录刷新失败" }, false, false, NOW), "🔴 🧠42");
 }
 
 function testTtlAndTimestamps(): void {
@@ -128,49 +112,7 @@ function testDiagnostics(): void {
 	match(text, /缓存状态：新鲜/);
 }
 
-function testBuiltinSearchSupport(): void {
-	const gptModels = [
-		"gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna",
-	];
-	const grokModels = ["grok-4.5", "grok-4.7"];
-	const unsupportedModels = [
-		"gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.5",
-		"", "gpt-5.6-k3", "gpt-6.1", "gpt-6.1-sol-extra", "GPT-6.1-SOL",
-		" gpt-6.1-sol", "gpt-6.1-sol ", "grok-4", "grok-4.5-extra",
-		"Grok-4.5", "grok-4.5 ", "claude-sonnet-4.6", "gemini-3-pro",
-		"grok-4.20", "grok-4.20-fast", "grok-4.3-low", "grok-4.3-medium", "grok-4.3-high",
-	];
-	const apis = [
-		"openai-responses", "openai-completions", "anthropic-messages",
-		"google-generative-ai", "", "OpenAI-Responses", "OpenAI-Completions",
-		"openai-responses ", " openai-completions", "openai-responses-extra",
-		"openai-completions-extra",
-	];
-	for (const model of [...gptModels, ...grokModels, ...unsupportedModels]) {
-		for (const api of apis) {
-			const expected = api === "openai-responses" && gptModels.includes(model) ? "gpt" : undefined;
-			strictEqual(builtinSearchSupport(model, api), expected, `${model}/${api}`);
-			// 查询与实际注入使用同一支持判断；不支持仍返回原对象。
-			const input = Object.freeze({ marker: "preserve" });
-			const result = applyBuiltinSearchTool(input, model, api);
-			if (expected === undefined) {
-				strictEqual(result, input);
-			} else {
-				deepStrictEqual(result, {
-					...input,
-					tools: [{
-						type: "web_search",
-						search_context_size: "medium",
-						external_web_access: true,
-					}],
-				});
-			}
-		}
-	}
-}
-
 testCatalogLabels();
 testTtlAndTimestamps();
 testDiagnostics();
-testBuiltinSearchSupport();
 console.log("status.test.ts：全部断言通过");

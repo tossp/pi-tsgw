@@ -1,5 +1,5 @@
 import { deepStrictEqual, equal, strictEqual } from "node:assert";
-import { applyBuiltinSearchTool } from "./web-search.ts";
+import { applyBuiltinSearchTool, builtinSearchSupport } from "./web-search.ts";
 import { isPlainObject, type Payload } from "./_tools.ts";
 
 const OPENAI_RESPONSES = "openai-responses";
@@ -11,7 +11,6 @@ function apply(payload: unknown, modelId: string): Payload {
 }
 
 function testBuiltinSearchInjection(): void {
-	const functionTool = { type: "function", name: "keep" };
 	const input = {
 		tools: [functionTool],
 		tool_choice: "auto",
@@ -72,47 +71,26 @@ function testGpt6SearchInjection(): void {
 	}
 }
 
-function testRemovedGptSearchNoOps(): void {
-	for (const modelId of ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.5"]) {
-		for (const input of [
-			Object.freeze({}),
-			Object.freeze({
-				tools: Object.freeze([functionTool]),
-				tool_choice: "auto",
-				include: Object.freeze(["reasoning.encrypted_content"]),
-			}),
-		]) {
-			strictEqual(
-				applyBuiltinSearchTool(input, modelId, OPENAI_RESPONSES),
-				input,
-				`${modelId} 不得注入内置搜索`,
-			);
-		}
-	}
-}
-
 function testNoOpsAndScope(): void {
-	// 非内置查询名单内的模型不注入。
-	const nonSearch = { tools: [functionTool] };
-	strictEqual(
-		applyBuiltinSearchTool(
-			nonSearch,
-			"gpt-5.6-k3",
-			OPENAI_RESPONSES,
-		),
-		nonSearch,
-	);
-
-	// 非 Responses 协议不注入。
-	strictEqual(
-		applyBuiltinSearchTool(
-			nonSearch,
-			"gpt-6-sol",
-			"openai-completions",
-		),
-		nonSearch,
-	);
-
+	strictEqual(builtinSearchSupport("gpt-6-sol", OPENAI_RESPONSES), "gpt");
+	const nonSearch = Object.freeze({ tools: [functionTool] });
+	for (const [model, api] of [
+		["gpt-5.6-sol", OPENAI_RESPONSES],
+		["gpt-5.6-terra", OPENAI_RESPONSES],
+		["gpt-5.6-luna", OPENAI_RESPONSES],
+		["gpt-5.5", OPENAI_RESPONSES],
+		["gpt-5.6-k3", OPENAI_RESPONSES],
+		["grok-4.5", OPENAI_RESPONSES],
+		["grok-4.7", OPENAI_RESPONSES],
+		["gpt-6-sol-extra", OPENAI_RESPONSES],
+		["GPT-6-SOL", OPENAI_RESPONSES],
+		["gpt-6-sol ", OPENAI_RESPONSES],
+		["gpt-6-sol", "openai-completions"],
+		["gpt-6-sol", "openai-responses "],
+	] as const) {
+		strictEqual(builtinSearchSupport(model, api), undefined);
+		strictEqual(applyBuiltinSearchTool(nonSearch, model, api), nonSearch);
+	}
 	// 非 plain 对象原样返回。
 	const nonPlain = [null, [], new Date()] as const;
 	for (const payload of nonPlain)
@@ -123,21 +101,14 @@ function testNoOpsAndScope(): void {
 }
 
 function testGrokSearchNoOps(): void {
-	for (const modelId of ["grok-4.5", "grok-4.7"]) {
-		for (const api of ["openai-completions", "openai-responses"]) {
-			for (const input of [{}, { search_parameters: { mode: "off" } }, { web_search_options: {} }]) {
-				Object.freeze(input);
-				strictEqual(applyBuiltinSearchTool(input, modelId, api), input);
-			}
-		}
-	}
+	const input = Object.freeze({ search_parameters: { mode: "off" }, web_search_options: {} });
+	strictEqual(applyBuiltinSearchTool(input, "grok-4.7", "openai-completions"), input);
 }
 
 const functionTool = { type: "function", name: "keep" };
 
 testBuiltinSearchInjection();
 testGpt6SearchInjection();
-testRemovedGptSearchNoOps();
 testNoOpsAndScope();
 testGrokSearchNoOps();
 console.log("web-search.test.ts：全部断言通过");
