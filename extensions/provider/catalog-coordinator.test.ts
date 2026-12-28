@@ -134,6 +134,23 @@ test("等待者独立取消；最后一个取消才中止共享任务", async ()
 	assert.equal(f.begins(), 2, "不响应取消的旧任务也不能卡住队列");
 });
 
+test("读取完成快照时停止并重新请求，旧任务取消后新请求仍能完成", async () => {
+	let next: Promise<unknown> | undefined;
+	const coordinator = createCatalogCoordinator({
+		begin() {},
+		inspect() {
+			if (!next) {
+				coordinator.stop();
+				next = coordinator.request("normal", async () => {});
+				return { networkSucceeded: false };
+			}
+			return { networkSucceeded: true };
+		},
+	});
+	await assert.rejects(coordinator.request("normal", async () => {}), { name: "AbortError" });
+	assert.deepEqual(await next, { networkSucceeded: true });
+});
+
 test("预取消和排队取消不执行，stop 取消全部任务且允许新会话继续", async () => {
 	const f = fixture();
 	const before = new AbortController();

@@ -3,7 +3,7 @@ import type { CatalogRefreshContext } from "./catalog-state.ts";
 
 export type CatalogRefreshKind = "restore" | "normal" | "force";
 
-export interface CatalogRefreshSummary {
+interface CatalogRefreshSummary {
 	cacheFilePath: string;
 	count: number;
 	storedAt: number;
@@ -53,8 +53,6 @@ interface CatalogJob {
 	providerPreempted: boolean;
 	/** 已归属本 job 的 signal；完成时据此识别宿主误报未取消。 */
 	observedSignals: Set<AbortSignal>;
-	snapshot?: CatalogSnapshot;
-	snapshotCaptured: boolean;
 	finalized: boolean;
 	generation: number;
 }
@@ -86,7 +84,7 @@ function removeWaiterListener(waiter: Waiter): void {
  */
 export function createCatalogCoordinator(options: {
 	begin(): void;
-	inspect(): { networkAttempted?: boolean; networkSucceeded: boolean; summary?: CatalogRefreshSummary };
+	inspect(): CatalogSnapshot;
 	/** 普通任务已经开始实际 GET，足以满足后来 force 的绕过缓存要求。 */
 	canShareNetwork?(): boolean;
 }) {
@@ -96,19 +94,7 @@ export function createCatalogCoordinator(options: {
 	let pendingNetwork: CatalogJob | undefined;
 	let pendingRestore: CatalogJob | undefined;
 	/** 完成快照期间暂停启动下一 job，防止 inspect 被后续计数变化污染。 */
-	let settling = 0;
-
-	const captureSnapshot = (job: CatalogJob): CatalogSnapshot => {
-		if (job.snapshotCaptured) return job.snapshot ?? { networkSucceeded: false };
-		job.snapshotCaptured = true;
-		try {
-			job.snapshot = options.inspect();
-		} catch {
-			// 诊断读取失败不能把已完成的目录请求伪装成成功。
-			job.snapshot = { networkSucceeded: false };
-		}
-		return job.snapshot;
-	};
+	let settling = false;
 
 	const resolveWaiters = (job: CatalogJob, outcome: CatalogRefreshOutcome): void => {
 		for (const waiter of [...job.waiters]) {
@@ -157,15 +143,21 @@ export function createCatalogCoordinator(options: {
 		if (job.finalized || job.generation !== generation) return;
 		// 先标记完成但保留 running 占位，确保 inspect 期间不会启动下一 job。
 		job.finalized = true;
-		settling++;
+		settling = true;
 		let snapshot: CatalogSnapshot;
 		try {
-			snapshot = captureSnapshot(job);
+			snapshot = options.inspect();
+		} catch {
+			snapshot = { networkSucceeded: false };
 		} finally {
-			settling--;
+			settling = false;
 		}
 		// inspect 期间若发生 stop，代际变化或占位被清理，旧 job 不得再交付结果。
-		if (job.generation !== generation || running !== job) return;
+		if (job.generation !== generation || running !== job) {
+			// stop 后的新请求可能在读取旧快照时入队。
+			pump();
+			return;
+		}
 		running = undefined;
 
 		const observedAbort = [...job.observedSignals].some(signal => signal.aborted);
@@ -255,7 +247,7 @@ export function createCatalogCoordinator(options: {
 	};
 
 	function pump(): void {
-		if (running || settling > 0) return;
+		if (running || settling) return;
 		for (;;) {
 			const next = pendingNetwork ?? pendingRestore;
 			if (!next) return;
@@ -310,7 +302,6 @@ export function createCatalogCoordinator(options: {
 			providerCallbackSeen: false,
 			providerPreempted: false,
 			observedSignals: new Set(),
-			snapshotCaptured: false,
 			finalized: false,
 			generation,
 		};
