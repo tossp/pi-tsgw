@@ -31,11 +31,10 @@ export function nextFixtureId(): number {
 
 export async function withUi(
 	run: (context: Awaited<ReturnType<typeof fixture>>) => Promise<void>,
-	search = "live",
 	catalog: "cache" | "empty" = "cache",
 ) {
 	const root = `https://status-${nextFixtureId()}.example.test`;
-	await withAgentDir({ tsgw: { baseUrl: root, tsSearch: search } }, async (dir) => {
+	await withAgentDir({ tsgw: { baseUrl: root } }, async (dir) => {
 		const previousFetch = globalThis.fetch;
 		globalThis.fetch = async () => { throw new Error("意外网络访问"); };
 		let current: Awaited<ReturnType<typeof fixture>> | undefined;

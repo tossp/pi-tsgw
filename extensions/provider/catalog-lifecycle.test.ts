@@ -167,7 +167,7 @@ for (const lifecycleEvent of ["session_start", "session_shutdown"] as const) {
 		equal(statuses.get("command:/tsgw status"), statusAtLifecycle, "旧请求迟到结果不得发布状态");
 		equal(updates.length, updatesAtLifecycle, "旧请求不得追加状态更新");
 		equal(notices.length, noticesAtLifecycle, "旧命令不得追加刷新结果 Toast");
-	}, "live", "cache");
+	});
 }
 
 

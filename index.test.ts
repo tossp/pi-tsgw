@@ -59,7 +59,7 @@ test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规�
 		const { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, VERSION } =
 			await import("@earendil-works/pi-coding-agent");
 		writeFileSync(join(sandbox.agentDir, "settings.json"), JSON.stringify({
-			tsgw: { baseUrl: TEST_ROOT, tsSearch: "cached", mcpUrl: "https://obsolete-mcp.invalid/mcp" },
+			tsgw: { baseUrl: TEST_ROOT, mcpUrl: "https://obsolete-mcp.invalid/mcp" },
 		}));
 		const manifest = JSON.parse(readFileSync(join(dirname(entry), "package.json"), "utf8"));
 		const lock = JSON.parse(readFileSync(join(dirname(entry), "package-lock.json"), "utf8"));
@@ -191,7 +191,7 @@ test("Pi SDK：源码加载、目录刷新、命令、请求钩子、记忆规�
 		assert.equal(sandbox.catalogCalls, 4);
 		assert.deepEqual(runtime.getModels(PROVIDER_ID).map(model => model.id).sort(), expectedIds);
 		await session.setModel(runtime.getModel(PROVIDER_ID, model.id)!);
-		// 请求参数保留旧快照；已关闭运行器不能再声称拥有有效会话身份。
+		// 重载前的请求仍使用原有参数快照。
 		// 调用真实运行器的分发器，不直接调用扩展处理器。
 		const latePayload = await oldRunner.emitBeforeProviderRequest({ model: model.id, tools: [] });
 		const lateHeaders = await oldRunner.emitBeforeProviderHeaders({});

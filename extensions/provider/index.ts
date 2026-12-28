@@ -139,7 +139,7 @@ export async function registerTsgwProvider(
 		onChange: () => publishStatus?.() });
 	let statusPanel: ReturnType<typeof createStatusPanel>;
 	const statusSnapshot = () => statusPanelSnapshot(
-		catalogDiagnosticRows(catalog, { credentialConfigured, rootConfigured }),
+		catalogDiagnosticRows(catalog),
 		magpie.meSnapshot(),
 		magpie.limitSnapshot(),
 		magpie.usageSnapshot(),
@@ -279,7 +279,7 @@ export async function registerTsgwProvider(
 			if (choice === "刷新模型目录") await refreshCatalog(ctx);
 			else if (choice && magpie.choices().includes(choice)) await magpie.handle(choice, ctx);
 			else if (choice === "查看状态与诊断") {
-				const diagnostics = catalogDiagnostics(catalog, { credentialConfigured, rootConfigured });
+				const diagnostics = catalogDiagnostics(catalog);
 				await ctx.ui.select("TSGW 状态与诊断（选择任一行关闭）", diagnostics.split("\\n"));
 			}
 		},

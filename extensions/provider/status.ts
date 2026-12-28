@@ -54,13 +54,7 @@ export function catalogLabel(
 	return `🟢 ${suffix}`;
 }
 
-interface CatalogDiagnosticsOptions {
-	credentialConfigured: boolean;
-	rootConfigured: boolean;
-}
-
-/** 纯展示：只接受配置是否存在，不读取配置，也不接收密钥或地址。 */
-export function catalogDiagnosticRows(state: CatalogStatus, options: CatalogDiagnosticsOptions, now = Date.now()):
+export function catalogDiagnosticRows(state: CatalogStatus, now = Date.now()):
 	Array<{ label: string; value: string }> {
 	const time = fetchedAt(state);
 	return [
@@ -73,9 +67,9 @@ export function catalogDiagnosticRows(state: CatalogStatus, options: CatalogDiag
 	];
 }
 
-export function catalogDiagnostics(state: CatalogStatus, options: CatalogDiagnosticsOptions, now = Date.now()): string {
+export function catalogDiagnostics(state: CatalogStatus, now = Date.now()): string {
 	return [
-		...catalogDiagnosticRows(state, options, now).map(({ label, value }) => `${label}：${value}`),
+		...catalogDiagnosticRows(state, now).map(({ label, value }) => `${label}：${value}`),
 		"（保留网关实际获取时间，不是本轮缓存读取时间）",
 		"仅表示目录状态，不代表模型推理健康；不展示密钥或 URL。",
 	].join("\n");

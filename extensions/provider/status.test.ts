@@ -9,10 +9,6 @@ import { applyBuiltinSearchTool, builtinSearchSupport } from "#tsgw/models/web-s
 
 const STORED_AT = Date.parse("2026-01-02T03:04:05.000Z");
 const NOW = STORED_AT + 1_000;
-const OPTIONS = {
-	credentialConfigured: true,
-	rootConfigured: true,
-};
 const BASE: CatalogStatus = Object.freeze({
 	count: 42,
 	source: "network",
@@ -66,7 +62,7 @@ function testTtlAndTimestamps(): void {
 				catalogLabel(state, true, true, now),
 				`${fresh ? "🟢" : "🟡"} 🧠42`,
 			);
-			const diagnostics = catalogDiagnostics(state, OPTIONS, now);
+			const diagnostics = catalogDiagnostics(state, now);
 			match(diagnostics, new RegExp(`缓存状态：${fresh ? "新鲜" : "过期"}`));
 			match(diagnostics, /真实获取时间：2026-01-02T03:04:05\.000Z/);
 		}
@@ -81,35 +77,35 @@ function testTtlAndTimestamps(): void {
 	// empty 只表示网关目录缺席：仍可计固定图片，且不能假装网关目录已获取。
 	const imagesOnly = { ...empty, count: 2 };
 	strictEqual(catalogLabel(imagesOnly, true, true, NOW), "🟡 🧠2");
-	match(catalogDiagnostics(imagesOnly, OPTIONS, NOW), /目录数量：2/);
-	match(catalogDiagnostics(imagesOnly, OPTIONS, NOW), /目录来源：\S+/);
+	match(catalogDiagnostics(imagesOnly, NOW), /目录数量：2/);
+	match(catalogDiagnostics(imagesOnly, NOW), /目录来源：\S+/);
 
 	// 缺失/无效时间不得冒充新鲜目录，也不应使 ISO 格式化抛错。
 	for (const storedAt of [undefined, NaN, Infinity, -Infinity, -1, 1e20]) {
 		const state = { ...BASE, storedAt };
 		strictEqual(catalogLabel(state, true, true, NOW), "🟡 🧠42");
-		const diagnostics = catalogDiagnostics(state, OPTIONS, NOW);
+		const diagnostics = catalogDiagnostics(state, NOW);
 		match(diagnostics, /真实获取时间：未知/);
 		match(diagnostics, /缓存状态：未知/);
 	}
 	const epoch = { ...BASE, storedAt: 0 };
 	strictEqual(catalogLabel(epoch, true, true, TTL - 1), "🟢 🧠42");
 	strictEqual(catalogLabel(epoch, true, true, TTL), "🟡 🧠42");
-	match(catalogDiagnostics(epoch, OPTIONS, 0), /1970-01-01T00:00:00\.000Z/);
+	match(catalogDiagnostics(epoch, 0), /1970-01-01T00:00:00\.000Z/);
 
 	// 静态目录没有真实获取时间，即使调用者意外携带 storedAt。
 	const staticState = { ...BASE, source: "static" as const };
-	match(catalogDiagnostics(staticState, OPTIONS, NOW), /真实获取时间：未知/);
-	match(catalogDiagnostics(staticState, OPTIONS, NOW), /缓存状态：未知/);
+	match(catalogDiagnostics(staticState, NOW), /真实获取时间：未知/);
+	match(catalogDiagnostics(staticState, NOW), /缓存状态：未知/);
 
 	const originalNow = Date.now;
 	try {
 		Date.now = () => NOW;
 		strictEqual(catalogLabel(BASE, true, true), catalogLabel(BASE, true, true, NOW));
-		strictEqual(catalogDiagnostics(BASE, OPTIONS), catalogDiagnostics(BASE, OPTIONS, NOW));
+		strictEqual(catalogDiagnostics(BASE), catalogDiagnostics(BASE, NOW));
 		Date.now = () => STORED_AT + TTL;
 		strictEqual(catalogLabel(BASE, true, true), "🟡 🧠42");
-		match(catalogDiagnostics(BASE, OPTIONS), /缓存状态：过期/);
+		match(catalogDiagnostics(BASE), /缓存状态：过期/);
 	} finally {
 		Date.now = originalNow;
 	}
@@ -121,20 +117,15 @@ function testDiagnostics(): void {
 		["cache", "缓存"],
 		["network", "网关"],
 	] as const) {
-		match(catalogDiagnostics({ ...BASE, source }, OPTIONS, NOW), new RegExp(`目录来源：${label}`));
+		match(catalogDiagnostics({ ...BASE, source }, NOW), new RegExp(`目录来源：${label}`));
 	}
-	for (const credentialConfigured of [false, true]) {
-		for (const rootConfigured of [false, true]) {
-			const options = Object.freeze({ credentialConfigured, rootConfigured });
-			const state = Object.freeze({ ...BASE, count: 0, loading: true, error: "网关目录请求超时" });
-			const text = catalogDiagnostics(state, options, NOW);
-			match(text, /目录数量：0/);
-			match(text, /目录加载：进行中/);
-			match(text, /错误：网关目录请求超时/);
-			// 错误与缓存新鲜度独立展示，不把请求错误假称为缓存过期。
-			match(text, /缓存状态：新鲜/);
-		}
-	}
+	const state = Object.freeze({ ...BASE, count: 0, loading: true, error: "网关目录请求超时" });
+	const text = catalogDiagnostics(state, NOW);
+	match(text, /目录数量：0/);
+	match(text, /目录加载：进行中/);
+	match(text, /错误：网关目录请求超时/);
+	// 错误与缓存新鲜度独立展示，不把请求错误假称为缓存过期。
+	match(text, /缓存状态：新鲜/);
 }
 
 function testBuiltinSearchSupport(): void {

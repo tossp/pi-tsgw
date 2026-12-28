@@ -32,7 +32,7 @@ class Registry {
 	requests: Array<{ model: Model<Api>; context: Context; options: SimpleStreamOptions }> = [];
 	getAvailableCalls = 0;
 	streamImpl: (model: Model<Api>, context: Context, options: SimpleStreamOptions) => Promise<AssistantMessage> =
-		async (model, context) => response(answer(context));
+		async (_model, context) => response(answer(context));
 	async getAvailableOfType(type: string) {
 		this.getAvailableCalls++;
 		return type === "chat" ? [...this.models] : [];

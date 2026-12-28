@@ -43,7 +43,7 @@ await withUi(async ({ pi, ctx, statuses, notices, choices, dialogs, setConfigure
 	pi.invoke("agent_start", {}, ctx);
 	equal(statuses.get("command:/tsgw status"), catalogLabel(failed, false, true),
 		"status.error 的红色优先于缺少凭据警告");
-}, "live", "empty");
+}, "empty");
 
 await withUi(async ({ pi, ctx, statuses, choices, dialogs, dir }) => {
 	deepStrictEqual([...statuses.keys()], ["command:/tsgw status"], "底部只保留 TSGW 入口");
@@ -53,7 +53,7 @@ await withUi(async ({ pi, ctx, statuses, choices, dialogs, dir }) => {
 	await pi.invokeCommand("tsgw", ctx);
 	equal(dialogs.length, 1);
 	const request = providerRequest(pi, {}) as { tools: Array<{ external_web_access: boolean }> };
-	equal(request.tools[0].external_web_access, true, "旧全局 cached 配置不再影响原生搜索");
+	equal(request.tools[0].external_web_access, true, "原生搜索启用实时访问");
 	for (const model of [
 		{ ...ctx.model, id: "grok-4.5", api: "openai-completions" },
 		{ ...ctx.model, id: "glm-5.2", api: "openai-completions" },
@@ -72,6 +72,6 @@ await withUi(async ({ pi, ctx, statuses, choices, dialogs, dir }) => {
 	ctx.ui.setStatus = () => { throw new Error("无界面模式下渲染了状态"); };
 	pi.invoke("agent_start", {}, ctx);
 	equal((providerRequest(pi, {}) as typeof request).tools[0].external_web_access, true);
-}, "cached");
+});
 
 console.log("status-integration.test.ts：全部断言通过");

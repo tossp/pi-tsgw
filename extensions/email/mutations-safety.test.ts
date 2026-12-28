@@ -57,7 +57,7 @@ function harness(options: Options = {}) {
 			options.onFetch?.(state);
 			return uids(range).filter(uid => present.has(uid)).map(uid => ({ uid }));
 		},
-		async messageFlagsAdd(range: unknown, list: string[], opts: any) {
+		async messageFlagsAdd(range: unknown, _list: string[], opts: any) {
 			calls.push({ method: "messageFlagsAdd", range, options: opts });
 			options.onFlagsAdd?.(state);
 			const mode = options.fail?.flagsAdd;
@@ -65,7 +65,7 @@ function harness(options: Options = {}) {
 			if (mode === "network") throw networkError();
 			return mode !== "false";
 		},
-		async messageFlagsRemove(range: unknown, list: string[], opts: any) {
+		async messageFlagsRemove(range: unknown, _list: string[], opts: any) {
 			calls.push({ method: "messageFlagsRemove", range, options: opts });
 			const mode = options.fail?.flagsRemove;
 			if (mode === "no") throw serverError();

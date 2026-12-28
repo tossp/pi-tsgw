@@ -67,7 +67,7 @@ test("Pi SDK 源码宿主：tsgw_search 委托使用运行时认证与真实 Res
 		const { createAgentSession, createCodemodeExtension, createMcpExtension, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager,
 			readStoredCredential } = await import("@earendil-works/pi-coding-agent");
 		const writeSettings = (includeModels?: string[]) => writeFileSync(join(sandbox.agentDir, "settings.json"), JSON.stringify({
-			tsgw: { baseUrl: TEST_ROOT, tsSearch: "cached", ...(includeModels ? { includeModels, excludeModels: ["*"] } : {}) },
+			tsgw: { baseUrl: TEST_ROOT, ...(includeModels ? { includeModels, excludeModels: ["*"] } : {}) },
 		}));
 		writeSettings();
 		const settings = SettingsManager.inMemory({

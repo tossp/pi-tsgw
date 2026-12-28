@@ -53,9 +53,7 @@ async function testTsSearchRegistration(): Promise<void> {
 }
 
 async function testSafeProviderHooksAfterContextStales(): Promise<void> {
-	const pi = await createPi({
-		tsgw: { tsSearch: "cached" },
-	});
+	const pi = await createPi();
 	const sessionContext = new FakeContext(TSGW_SOL, "high");
 	sessionStart(pi, sessionContext);
 
@@ -130,9 +128,7 @@ async function testNoState(): Promise<void> {
 }
 
 async function testOldInstanceCallbacksKeepOwnSnapshot(): Promise<void> {
-	const oldPi = await createPi({
-		tsgw: { tsSearch: "cached" },
-	});
+	const oldPi = await createPi();
 	const oldContext = new FakeContext(TSGW_SOL, "high");
 	sessionStart(oldPi, oldContext);
 	agentStart(oldPi, oldContext);
@@ -176,15 +172,13 @@ async function testSettingsConfig(): Promise<void> {
 	strictEqual(baseUrl, "https://gateway.example.net/v1");
 
 	// 已退出的 tsSearch 配置不再限制搜索；原生请求固定实时。
-	for (const tsSearch of [undefined, "off", "invalid", null, false, 42, {}, "cached", "live"]) {
-		const piSearch = await createPi({ tsgw: { tsSearch } });
-		sessionStart(piSearch, new FakeContext(TSGW_SOL, "off"));
-		deepStrictEqual(providerRequest(piSearch, { tools: [] }), {
-			tools: [{ type: "web_search", search_context_size: "medium",
-				external_web_access: true }],
-			text: { verbosity: "low" },
-		});
-	}
+	const piSearch = await createPi({ tsgw: { tsSearch: "cached" } });
+	sessionStart(piSearch, new FakeContext(TSGW_SOL, "off"));
+	deepStrictEqual(providerRequest(piSearch, { tools: [] }), {
+		tools: [{ type: "web_search", search_context_size: "medium",
+			external_web_access: true }],
+		text: { verbosity: "low" },
+	});
 
 	// `includeModels` 将精确匹配的模型从宽泛的 `excludeModels` 规则中恢复。
 	const piFiltered = await createPiWithCatalog({
