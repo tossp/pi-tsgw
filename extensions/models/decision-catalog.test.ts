@@ -12,17 +12,17 @@ const root = "https://decision.example.test";
 test("显式分类与旧 Jev 分开识别，按标准 ID 过滤，关闭分类不影响聊天", () => {
 	const list = parseGatewayModelList({ data: [
 		{ id: "jev-preview" }, { id: "jev-latest", kind: "chat" }, { id: "gemini-decision-2" },
-		{ id: "one/jev-1.14", kind: "decision" }, { id: "gpt-6-luna-decision", kind: "decision" },
+		{ id: "one/jev-1.16", kind: "decision" }, { id: "gpt-6-luna-decision", kind: "decision" },
 		{ id: "gpt-6-luna", kind: "decision" }, { id: "gpt-6-sol", kind: "chat" },
 	] });
 	assert.ok(list.ok);
 	assert.equal(list.ids.length + (list.decisionIds?.length ?? 0), 7, "无类型 Jev 在混合目录中只计一次");
-	const models = (enabled: boolean) => effectiveModelsForGateway(root, { exclude: ["jev-*"], include: ["jev-1.14"] },
+	const models = (enabled: boolean) => effectiveModelsForGateway(root, { exclude: ["jev-*"], include: ["jev-1.16"] },
 		new Set(list.ids), false, enabled, new Set(list.decisionIds)).map(m => m.id).sort();
-	assert.deepEqual(models(true), ["gpt-6-luna-decision", "gpt-6-sol", "jev-1.14"]);
+	assert.deepEqual(models(true), ["gpt-6-luna-decision", "gpt-6-sol", "jev-1.16"]);
 	assert.deepEqual(models(false), ["gpt-6-sol"]);
 	assert.deepEqual(effectiveModelsForGateway(root, undefined, new Set(list.ids), false, true, new Set(list.decisionIds))
-		.filter(m => m.type === "classifier").map(m => m.id).sort(), ["gpt-6-luna-decision", "jev-1.14", "jev-preview"]);
+		.filter(m => m.type === "classifier").map(m => m.id).sort(), ["gpt-6-luna-decision", "jev-1.16", "jev-preview"]);
 	const old = new Set(["one/jev-latest", "gpt-6-luna-decision"]);
 	assert.deepEqual(effectiveModelsForGateway(root, undefined, old, false, true).map(m => m.id), ["jev-latest"]);
 	assert.deepEqual(effectiveModelsForGateway(root, undefined, old, false, true, new Set()), []);

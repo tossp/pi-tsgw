@@ -73,7 +73,7 @@ test("Pi SDK classifier：源码加载、原生认证/解析、codemode、过滤
 		const requests: CapturedRequest[] = [];
 		let mode: "ok" | "error" = "ok";
 		let script: string | undefined;
-		const standard = ["gemini-decision-2", "gpt-6-luna-decision", "jev-1.14"];
+		const standard = ["gemini-decision-2", "gpt-6-luna-decision", "jev-1.16"];
 		let typed: { id: string; kind: string }[] | undefined;
 		let catalogGets = 0;
 		globalThis.fetch = async (input, init) => {
