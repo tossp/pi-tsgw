@@ -13,23 +13,24 @@ export type AihotDomainScores = readonly [
 	coding: number, research: number, professional: number, knowledge: number, blindPreference?: number,
 ];
 
-// AIHOT 模型详情，2026-12-17（北京时间）。
+// AIHOT 模型详情，2026-12-30 20:05（北京时间）。
 // https://aihot.news/leaderboard.md · https://aihot.news/leaderboard/rules
-// 分数取各来源的代表配置。
+// 领域分取各来源的代表配置，可能高于本地可用档位（如 Opus 5.5 的部分评测使用 Max）。
 export const DELEGATION_MODEL_SCORES: Readonly<Partial<Record<string, AihotDomainScores>>> = {
-	"gpt-6-luna": [61.5, 59.9, 60.3, 60.1, 57.9],
-	"hy4-flash": [61.5, 58.1, 59.8, 55.0, 58.8],
-	"glm-5.4": [66.4, 64.8, 66.7, 63.7, 66.8],
-	"gpt-6.1-terra": [71.3, 72.0, 63.2, 68.4, 67.2],
-	"gpt-6.2-sol": [72.9, 74.0, 67.3, 71.9, 69.9],
+	"gpt-6-luna": [61.1, 59.6, 60.2, 60.1, 58.3],
+	// AIHOT 将 Hy4 flash 标为历史型号，实际可用性由宿主目录决定。
+	"hy4-flash": [60.4, 57.8, 60.0, 54.9, 58.7],
+	"glm-5.4": [65.7, 64.2, 66.3, 63.3, 66.5],
+	"gpt-6.1-terra": [71.8, 71.7, 64.0, 68.6, 67.8],
+	"gpt-6.2-sol": [73.1, 73.7, 67.3, 72.0, 70.5],
 	// 官方 deepseek-flash 已指向 V4.1 Flash 1214：https://api-docs.deepseek.com/updates/#deepseek-v41-flash-1214-update
-	"deepseek-flash": [69.6, 68.6, 68.4, 68.1, 69.4],
-	"gpt-6.3-astra": [78.9, 78.1, 72.5, 78.2, 83.2],
-	// AIHOT 2026-12-21 14:05 更新，第三方评测综合分项；不是正确率。
-	// https://aihot.news/leaderboard/gemini-4-neon
-	"gemini-4-neon": [74.6, 74.6, 75.0, 79.0, 75.0],
-	// https://aihot.news/leaderboard/gemini-4-carbon
-	"gemini-4-carbon": [74.0, 75.0, 73.0, 75.4, 75.1],
+	"deepseek-flash": [69.1, 68.7, 68.8, 68.0, 68.8],
+	"gpt-6.3-astra": [78.5, 77.7, 73.2, 78.1, 82.8],
+	"gemini-helium": [73.5, 73.9, 72.7, 75.1, 73.2],
+	"gemini-4-neon": [75.4, 74.4, 75.1, 78.8, 75.5],
+	"gemini-4-carbon": [75.1, 74.8, 73.1, 75.2, 75.4],
+	"claude-opus-5-5": [76.6, 72.5, 71.1, 73.1, 75.3],
+	"claude-sonnet-5-5": [74.0, 71.3, 69.2, 71.1, 71.2],
 };
 
 // GPT-6 定位与选型依据（2026-10-27）：https://developers.openai.com/api/docs/guides/model-selection
@@ -133,6 +134,18 @@ export const DELEGATION_KNOWLEDGE: readonly CandidateKnowledge[] = [
 		note: "正式架构或设计文档独立审阅的指定档位。",
 	},
 	{
+		id: "gemini-helium", level: "high",
+		suitability: "常规工程实现、代码分析、资料调研和多源信息整理",
+		effort: "较深思考档",
+		note: "适合目标明确、需要综合多份材料并核对结果的任务。",
+	},
+	{
+		id: "gemini-helium", level: "xhigh",
+		suitability: "跨模块实现、复杂调用链分析及多源证据交叉核验",
+		effort: "更深思考档",
+		note: "在依赖关系复杂或证据冲突需要更深推理时使用。",
+	},
+	{
 		id: "gemini-4-neon", level: "high",
 		suitability: "复杂工程、架构分析、科学问题和独立分析的高难工作",
 		effort: "较深思考档",
@@ -149,5 +162,17 @@ export const DELEGATION_KNOWLEDGE: readonly CandidateKnowledge[] = [
 		suitability: "数学科学、复杂工程、关键架构判断和高准确性要求的工作",
 		effort: "最高可用思考档",
 		note: "适合高价值、强推理和严格准确性要求的任务。"
+	},
+	{
+		id: "claude-opus-5-5", level: "high",
+		suitability: "复杂工程实现与重构、疑难故障分析、架构设计和独立代码审阅",
+		effort: "当前登记的最高思考档",
+		note: "适合需要权衡多项工程约束、判断根因或评估跨模块影响的任务。",
+	},
+	{
+		id: "claude-sonnet-5-5", level: "high",
+		suitability: "范围明确的工程实现、缺陷修复、代码阅读和局部审查",
+		effort: "当前登记的最高思考档",
+		note: "适合修改边界清楚、能够通过具体用例验证的任务。",
 	},
 ];
