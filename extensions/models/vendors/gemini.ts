@@ -2,6 +2,14 @@ import type { ChatModelConfig as ProviderModelConfig } from "../_tools.ts";
 import { type PayloadWriter, type ThinkingApplier, type ThinkingLevel } from "../_tools.ts";
 import { OPENAI_COMPLETIONS_COMPAT } from "./_protocols.ts";
 
+// Pi 1.11+ 按 compat 决定 Google 思考格式、工具调用 ID 与严格模式，
+// 无版本号 ID（如 gemini-helium、gemini-pro）不再依赖模型名启发式回退。
+const GEMINI_LEVEL_COMPAT = {
+	thinkingConfig: "level" as const,
+	requiresToolCallId: true,
+	supportsStrictMode: true,
+};
+
 // https://ai.google.dev/gemini-api/docs/models/gemini-decision-2
 // https://ai.google.dev/gemini-api/docs/pricing#gemini-decision-2 标准输入美元/百万 Token。
 export const geminiDecision = {
@@ -52,6 +60,7 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini 3.1 Pro",
 			api: "google-generative-ai",
 			baseUrl: gemini,
+			compat: GEMINI_LEVEL_COMPAT,
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 1.25, output: 10, cacheRead: 0.125, cacheWrite: 0 },
@@ -63,6 +72,7 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini 3.5 Flash",
 			api: "google-generative-ai",
 			baseUrl: gemini,
+			compat: GEMINI_LEVEL_COMPAT,
 			reasoning: true,
 			input: ["text", "image"],
 			// 官方缓存存储按小时计费，无法映射为单价，置 0。
@@ -75,6 +85,7 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini 3.5 Flash",
 			api: "google-generative-ai",
 			baseUrl: gemini,
+			compat: GEMINI_LEVEL_COMPAT,
 			reasoning: true,
 			input: ["text", "image"],
 			// 网关思考档位别名，规格继承 gemini-3.5-flash。
@@ -87,6 +98,7 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini 3.5 Flash",
 			api: "google-generative-ai",
 			baseUrl: gemini,
+			compat: GEMINI_LEVEL_COMPAT,
 			reasoning: true,
 			input: ["text", "image"],
 			// 网关思考档位别名，规格继承 gemini-3.5-flash。
@@ -116,6 +128,7 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini 3.8 Flash",
 			api: "google-generative-ai",
 			baseUrl: `${root}/v1beta`,
+			compat: GEMINI_LEVEL_COMPAT,
 			thinkingLevelMap: { off: null, minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" },
 			reasoning: true,
 			input: ["text", "image"],
@@ -130,6 +143,7 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			api: "google-generative-ai",
 			// 宿主指定 baseUrl 时不追加版本路径；此路由已通过文本/工具往返。
 			baseUrl: `${gemini}/v1beta`,
+			compat: GEMINI_LEVEL_COMPAT,
 			thinkingLevelMap: { off: null, minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" },
 			reasoning: true,
 			input: ["text", "image"],
@@ -146,7 +160,8 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini Helium",
 			api: "google-generative-ai",
 			baseUrl: `${root}/v1beta`,
-			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "high", max: null },
+			compat: GEMINI_LEVEL_COMPAT,
+			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: null },
 			reasoning: true,
 			input: ["text", "image"],
 			// 官方标准层价格（2026-12）：输入 $1.50、输出 $7.50，缓存读取 $0.075。
@@ -161,8 +176,8 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini 4 Hydrogen",
 			api: "google-generative-ai",
 			baseUrl: `${root}/v1beta`,
-			// Gemini 4 的 xhigh 由请求钩子写入原生 XHIGH。
-			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "high", max: null },
+			compat: GEMINI_LEVEL_COMPAT,
+			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: null },
 			reasoning: true,
 			input: ["text", "image"],
 			// 2026-11-26 核对官方标准层价格（仅隐式缓存）与常规流式上限。
@@ -176,7 +191,8 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini 4 Neon",
 			api: "google-generative-ai",
 			baseUrl: `${root}/v1beta`,
-			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "high", max: null },
+			compat: GEMINI_LEVEL_COMPAT,
+			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: null },
 			reasoning: true,
 			input: ["text", "image"],
 			// 2026-12-09 核对官方标准层价格（仅隐式缓存）和常规流式上限。
@@ -190,6 +206,7 @@ export function geminiModels(root: string): ProviderModelConfig[] {
 			name: "Gemini 4 Carbon",
 			api: "google-generative-ai",
 			baseUrl: `${root}/v1beta`,
+			compat: GEMINI_LEVEL_COMPAT,
 			// Carbon 的原生最高档是 HIGH，与 Neon、Hydrogen 不同。
 			thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: null, max: null },
 			reasoning: true,

@@ -7,8 +7,6 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { VERSION } from "@earendil-works/pi-coding-agent";
-import { supportsClassifierModels } from "./capabilities.ts";
 import { copyModelList, sameIds, parseGatewayModelList, type GatewayModelList } from "./gateway-model-list.ts";
 import { getGatewayCatalogRegistry } from "./gateway-catalog-shared.ts";
 
@@ -128,8 +126,7 @@ export async function fetchGatewayModelIds(
 		try {
 			response = await fetcher(modelsUrl(baseUrl), {
 				method: "GET",
-				headers: { authorization: `Bearer ${apiKey}`,
-					...(supportsClassifierModels(VERSION) ? { "X-Magpie-Deciders": "1" } : {}) },
+				headers: { authorization: `Bearer ${apiKey}`, "X-Magpie-Deciders": "1" },
 				signal: controller.signal,
 			});
 		} catch (error) {

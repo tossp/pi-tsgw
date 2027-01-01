@@ -41,10 +41,15 @@ for (const model of [neon, carbon]) {
 equal(helium.api, "google-generative-ai");
 equal(helium.baseUrl, `${root}/v1beta`);
 deepStrictEqual(helium.cost, { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 });
-equal(helium.thinkingLevelMap?.xhigh, "high");
-equal(neon.thinkingLevelMap?.xhigh, "high");
+equal(helium.thinkingLevelMap?.xhigh, "xhigh");
+equal(hydrogen.thinkingLevelMap?.xhigh, "xhigh");
+equal(neon.thinkingLevelMap?.xhigh, "xhigh");
 equal(carbon.thinkingLevelMap?.xhigh, null);
 equal(carbon.thinkingLevelMap?.max, null);
+const pro = models.find(model => model.id === "gemini-pro")!;
+for (const model of [pro, high, flash, hydrogen, neon, carbon, helium]) {
+	deepStrictEqual(model.compat, { thinkingConfig: "level", requiresToolCallId: true, supportsStrictMode: true });
+}
 // 网关只列裸 ID 时能登记；保留的旧别名仍受目录交集约束。
 for (const { id } of [flash, hydrogen, neon, carbon, helium]) {
 	deepStrictEqual(effectiveModelsForGateway(root, undefined, new Set([id]), false, false).map(model => model.id), [id]);
@@ -124,9 +129,11 @@ try {
 						return new Response('data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"probe","args":{"value":"PING"}},"thoughtSignature":"Zml4dHVyZQ=="}]},"finishReason":"STOP","index":0}]}\n\n', { headers: { "content-type": "text/event-stream" } });
 					}
 					equal(calls[0].thoughtSignature, "Zml4dHVyZQ==");
+					equal(typeof calls[0].functionCall.id, "string");
 					deepStrictEqual(calls[0].functionCall.args, { value: "PING" });
 					const response = body.contents.flatMap((content: any) => content.parts).find((part: any) => part.functionResponse);
 					equal(response.functionResponse.name, "probe");
+					equal(response.functionResponse.id, calls[0].functionCall.id);
 					equal(JSON.stringify(response.functionResponse.response).includes("PONG"), true);
 				}
 				return new Response('data: {"candidates":[{"content":{"role":"model","parts":[{"text":"OK"}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":1,"totalTokenCount":6}}\n\n', { headers: { "content-type": "text/event-stream" } });

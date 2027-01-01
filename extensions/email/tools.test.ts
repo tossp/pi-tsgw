@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { parseEmailConfig } from "./config.ts";
-import { registerEmail, supportsEmailTools } from "./index.ts";
+import { registerEmail } from "./index.ts";
 import { registerEmailTools } from "./tools.ts";
 import { EmailCache } from "./cache.ts";
 import { EmailReader } from "./reader.ts";
@@ -89,7 +89,7 @@ test("无配置仍注册 deferred 工具，实际调用才给配置指导且不�
 	} finally { await h.emit("session_shutdown"); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("错误配置不影响注册且无启动提示，调用返回安全错误；旧宿主不直接暴露", async () => {
+test("错误配置不影响注册且无启动提示，调用返回安全错误", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "email-registration-"));
 	const invalid = harness();
 	try {
@@ -101,15 +101,7 @@ test("错误配置不影响注册且无启动提示，调用返回安全错误�
 		const result = await invalid.execute("accounts");
 		assert.equal(errorCode(result), "CONFIG_INVALID");
 		assert.ok(!JSON.stringify(result).includes("sensitive-broken-input"));
-		writeConfig(dir, rawConfig);
-		const old = harness();
-		await registerEmail(old.pi, { agentDir: dir, version: "1.9.1" });
-		assert.equal(old.tools.size, 0);
-		await old.emit("session_start");
-		assert.match(old.warnings[0]!, /Pi 1\.10\.0/);
 	} finally { await invalid.emit("session_shutdown"); rmSync(dir, { recursive: true, force: true }); }
-	for (const version of ["0.82.0", "1.9.1", "1.10.0-rc.1", "invalid"]) assert.equal(supportsEmailTools(version), false);
-	for (const version of ["1.10.0", "2.0.0", "1.10.0+fixture"]) assert.equal(supportsEmailTools(version), true);
 });
 
 test("缺组与空组可补齐后原工具重试，不要求重新注册", async t => {

@@ -17,10 +17,7 @@ const GENERIC_ERROR = "分类请求失败，请检查认证、网络及请求参
 
 let loaded: Promise<Classify | undefined> | undefined;
 
-/**
- * 仅在真正分类时加载宿主的内置 provider。旧宿主没有 providers/all 或分类实现时
- * 只返回安全错误，不在模块加载阶段触碰新 API。
- */
+/** 按需加载宿主内置 typesafe provider 的分类实现，缺失时返回安全错误。 */
 function nativeClassify(): Promise<Classify | undefined> {
 	loaded ??= (async () => {
 		try {

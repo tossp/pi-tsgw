@@ -7,7 +7,6 @@ import type {
 import {
 	getAgentDir,
 	readStoredCredential,
-	VERSION,
 } from "@earendil-works/pi-coding-agent";
 import { join } from "node:path";
 import { registerMagpie } from "#tsgw/magpie/controller";
@@ -25,7 +24,6 @@ import { createCatalogRecovery } from "./catalog-recovery.ts";
 import { createCatalogCoordinator, type CatalogRefreshKind } from "./catalog-coordinator.ts";
 import { applyModelOperations } from "#tsgw/models/operations";
 import { registerSearch } from "#tsgw/search/index";
-import { supportsClassifierModels, supportsImageModels } from "#tsgw/models/capabilities";
 import { OPENAI_IMAGE_API as IMAGE_API } from "#tsgw/models/vendors/openai";
 import { TYPESAFE_CLASSIFIER_API as CLASSIFIER_API } from "#tsgw/models/vendors/typesafe";
 import { generateImages } from "#tsgw/models/adapter/images/adapter";
@@ -101,8 +99,6 @@ export async function registerTsgwProvider(
 	const root = rootForRuntime(settings.baseUrl);
 	registerAudioTools(pi, root);
 	registerVideoTools(pi, root);
-	const imagesEnabled = supportsImageModels(VERSION);
-	const classifiersEnabled = supportsClassifierModels(VERSION);
 	const modelFilter: ModelFilter = {
 		include: settings.includeModels,
 		exclude: settings.excludeModels,
@@ -126,7 +122,7 @@ export async function registerTsgwProvider(
 	let lifecycleRevision = 0;
 	const rootConfigured = root !== DEFAULT_ROOT;
 	const directory = createCatalogState({ root, filter: modelFilter, cacheFilePath,
-		imagesEnabled, classifiersEnabled, initialKey: initialCatalogKey(),
+		imagesEnabled: true, classifiersEnabled: true, initialKey: initialCatalogKey(),
 		onChange: () => {
 			latestModels = directory.models();
 			catalog = directory.status();
@@ -201,8 +197,8 @@ export async function registerTsgwProvider(
 		api: "openai-completions",
 		apiKey: "$TSGW_API_KEY",
 		models: latestModels,
-		...(imagesEnabled ? { images: { [IMAGE_API]: { generateImages } } } : {}),
-		...(classifiersEnabled ? { classifiers: { [CLASSIFIER_API]: { classify } } } : {}),
+		images: { [IMAGE_API]: { generateImages } },
+		classifiers: { [CLASSIFIER_API]: { classify } },
 		async refreshModels(context) {
 			refreshRevision++;
 			if (context.credential) credentialConfigured = context.credential.type === "api_key" && !!context.credential.key;

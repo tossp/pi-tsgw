@@ -4,7 +4,7 @@
 
 ## 安装
 
-需要 Pi 1.10.0 或以上稳定版。
+需要 Pi 1.12.0 或以上稳定版。
 
 ```bash
 pi install npm:pi-tsgw

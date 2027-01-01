@@ -1,4 +1,4 @@
-export const MINIMUM_PI_VERSION = "1.10.0";
+export const MINIMUM_PI_VERSION = "1.12.0";
 const [minMajor, minMinor, minPatch] = MINIMUM_PI_VERSION.split(".").map(Number) as [number, number, number];
 
 /** 只判断稳定版宿主基线，不读取宿主运行时或用户配置。 */
@@ -12,6 +12,3 @@ export function supportsStablePi(version: string): boolean {
 	if (minor !== minMinor) return minor > minMinor;
 	return patch >= minPatch;
 }
-
-export const supportsImageModels = supportsStablePi;
-export const supportsClassifierModels = supportsStablePi;

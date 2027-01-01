@@ -23,24 +23,17 @@ test("记忆规则：入口注册、保留其他分区且重复注入不累加",
 	}
 });
 
-test("记忆规则：旧宿主接口仅追加、不覆盖原提示词", async () => {
-	const pi = await createPi();
-	assert.deepEqual(pi.invoke("before_agent_start", {
-		type: "before_agent_start", messageType: "user", systemPrompt: "原始提示词",
-	}, { sessionManager: SessionManager.inMemory() }), { systemPrompt: `原始提示词\n\n${MEMORY_RULES}` });
-});
-
-test("默认身份句：旧宿主仅替换开头，正文中的同句保持原样", async () => {
+test("默认身份句：仅替换开头，正文中的同句保持原样", async () => {
 	const pi = await createPi();
 	const opening = "You are a coding assistant running inside pi, a coding agent harness.";
 	const rest = ` Help users inspect files, run commands, and modify code.\n引用：${opening}`;
-	assert.deepEqual(pi.invoke("before_agent_start", { systemPrompt: opening + rest }), {
-		systemPrompt: `You are an AI agent.${rest}\n\n${MEMORY_RULES}`,
+	const options = { sections: {} as Record<string, string> };
+	assert.deepEqual(pi.invoke("before_agent_start", { systemPrompt: opening + rest, systemPromptOptions: options }), {
+		systemPrompt: `You are an AI agent.${rest}`,
 	});
+	assert.equal(options.sections.tsgw_memory, MEMORY_RULES);
 	const custom = `自定义开场\n${opening}`;
-	assert.deepEqual(pi.invoke("before_agent_start", { systemPrompt: custom }), {
-		systemPrompt: `${custom}\n\n${MEMORY_RULES}`,
-	});
+	assert.equal(pi.invoke("before_agent_start", { systemPrompt: custom, systemPromptOptions: options }), undefined);
 });
 
 test("真实宿主：身份句替换保留默认分区、工具与记忆规则，对不同 provider 均生效", { timeout: 60_000 }, async () => {

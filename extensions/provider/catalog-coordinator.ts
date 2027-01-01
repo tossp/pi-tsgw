@@ -47,7 +47,7 @@ interface CatalogJob {
 	waiters: Set<Waiter>;
 	/** 本 job 首个 provider 回调的宿主 signal，用于区分同任务两阶段与外部抢占。 */
 	firstProviderSignal?: AbortSignal;
-	/** 是否已经历首个 provider 回调；兼容旧宿主完全没有 signal 的情况。 */
+	/** 是否已经历首个 provider 回调。 */
 	providerCallbackSeen: boolean;
 	/** 已确认外部回调提前接管；即使宿主外层误报成功也不能算本 job 成功。 */
 	providerPreempted: boolean;
@@ -338,7 +338,7 @@ export function createCatalogCoordinator(options: {
 	 * runtime.refresh 抢占，这是本模块不可消除的剩余边界。首个回调按 active
 	 * job 兼容；同一宿主 signal 视为同一 job 的两个阶段；不同 signal 始终
 	 * 视为外部调用，不继承旧 controller，也不改变本 job 的强制意图和取消状态。
-	 * 仅首个 signal 已取消时标记旧 job aborted。旧宿主无 signal 时仍支持 stop。
+	 * 仅首个 signal 已取消时标记旧 job aborted；未传 signal 时仍支持 stop。
 	 */
 	function provider(
 		context: CatalogRefreshContext,
