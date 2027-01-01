@@ -21,9 +21,11 @@ function selectionErrorsText(decision: Decision): string {
 }
 
 function failureText(decision: Decision): string {
+	const sourceLine = decision.failureKind === "unresolved" && decision.selectionSource
+		? `\n选型来源：聊天模型 ${decision.selectionSource.model}${decision.kind ? `（已判类别：${decision.kind}，按规则交回主代理）` : "（按规则交回主代理）"}`
+		: `\n选型来源：无（未完成有效选型${decision.chatModels?.length ? `；已尝试聊天模型 ${decision.chatModels.join("、")}` : ""}）。`;
 	return `TSGW ${decision.reason ?? "分类选型未完成。"}本次未创建子代理。` +
-		`\n选型来源：无（未完成有效选型` +
-		`${decision.chatModels?.length ? `；已尝试聊天模型 ${decision.chatModels.join("、")}` : ""}）。` +
+		sourceLine +
 		selectionErrorsText(decision) +
 		(decision.selectionGuide ? `\n\n${decision.selectionGuide}` : "");
 }

@@ -214,3 +214,56 @@ test("选定候选仍受宿主目录与会话 scope 约束", async () => {
 	assert.equal(registry.requests.length, 1, "混元只负责选型，不受输出模型 scope 限制");
 	await pi.emit("session_shutdown", { type: "session_shutdown" });
 });
+
+test("首选一致判定双审时直接交回主代理并保留来源，不触发后备通道", async () => {
+	const { pi, registry, ctx, event } = await harness();
+	registry.implementations.set("hy4-flash", async () => reply("hy4-flash", JSON.stringify({ kind: "dual_review", selection: "unresolved" })));
+	const result = await pi.emit("tool_call", event, ctx);
+	assert.equal(result.block, true);
+	assert.equal((event.input as AnyRecord).model, undefined);
+	assertStartOrder(registry, ["hy4-flash"]);
+	assert.match(result.reason, /已判类别：dual_review/);
+	const final = await pi.emit("message_end", { message: { role: "toolResult", toolCallId: "selection", toolName: "Agent", content: [], isError: true } });
+	const decision = (final.message.details as AnyRecord).tsgwDelegation as AnyRecord;
+	assert.equal(decision.failureKind, "unresolved");
+	assert.equal(decision.kind, "dual_review");
+	assert.deepEqual(decision.selectionSource, { type: "chat", model: "tsgw/hy4-flash" });
+	assert.equal(decision.selectionErrors, undefined, "有效交回不记为通道报错");
+	await pi.emit("session_shutdown", { type: "session_shutdown" });
+});
+
+test("首选普通未决或自相矛盾双审时交由后备复核，后备仍未决则交回主代理", async () => {
+	{
+		const { pi, registry, ctx, event } = await harness();
+		registry.implementations.set("hy4-flash", async () => reply("hy4-flash", JSON.stringify({ kind: "design_review", selection: "unresolved" })));
+		registry.implementations.set("deepseek-flash", async () => reply("deepseek-flash", selectedText(registry.requests[1]!.context, "deepseek-flash")));
+		assert.equal(await pi.emit("tool_call", event, ctx), undefined);
+		assertStartOrder(registry, [...IDS]);
+		assert.equal((event.input as AnyRecord).model, "tsgw/deepseek-flash:max");
+		await pi.emit("session_shutdown", { type: "session_shutdown" });
+	}
+	{
+		const { pi, registry, ctx, event } = await harness();
+		registry.implementations.set("hy4-flash", async () => reply("hy4-flash", JSON.stringify({ kind: "design_review", selection: "unresolved" })));
+		registry.implementations.set("deepseek-flash", async () => reply("deepseek-flash", JSON.stringify({ kind: "design_review", selection: "unresolved" })));
+		const result = await pi.emit("tool_call", event, ctx);
+		assert.equal(result.block, true);
+		assertStartOrder(registry, [...IDS]);
+		const final = await pi.emit("message_end", { message: { role: "toolResult", toolCallId: "selection", toolName: "Agent", content: [], isError: true } });
+		const decision = (final.message.details as AnyRecord).tsgwDelegation as AnyRecord;
+		assert.equal(decision.failureKind, "unresolved");
+		assert.equal(decision.kind, "design_review");
+		assert.deepEqual(decision.selectionSource, { type: "chat", model: "tsgw/deepseek-flash" });
+		assert.equal(decision.selectionErrors, undefined);
+		await pi.emit("session_shutdown", { type: "session_shutdown" });
+	}
+	{
+		const { pi, registry, ctx, event } = await harness();
+		registry.implementations.set("hy4-flash", async () => reply("hy4-flash", JSON.stringify({ kind: "dual_review", selection: "option_0" })));
+		registry.implementations.set("deepseek-flash", async () => reply("deepseek-flash", selectedText(registry.requests[1]!.context, "deepseek-flash")));
+		assert.equal(await pi.emit("tool_call", event, ctx), undefined);
+		assertStartOrder(registry, [...IDS]);
+		assert.equal((event.input as AnyRecord).model, "tsgw/deepseek-flash:max");
+		await pi.emit("session_shutdown", { type: "session_shutdown" });
+	}
+});

@@ -13,6 +13,17 @@ interface ChatSelectionOptions {
 	onUsage: (usage: Usage) => void;
 }
 
+export interface ChatHandoff extends SelectionFailure {
+	kind: string;
+	model: string;
+	shortCircuit: boolean;
+}
+
+export type ChatSelectionResult =
+	| { selected: DelegationCandidate; kind: string; model: string }
+	| { handoff: ChatHandoff }
+	| { failure: SelectionFailure };
+
 /**
  * 创建前选型的单次聊天通道，不改变原生 classify，也不将聊天执行器注册为分类模型。
  * 复用宿主认证与各模型原有协议；只发送原分类材料，不携带会话历史、本地工具或搜索。
@@ -23,7 +34,7 @@ export async function selectWithChat(
 	candidates: readonly DelegationCandidate[],
 	channel: SelectionChannel,
 	options: ChatSelectionOptions,
-): Promise<{ selected: DelegationCandidate; kind: string; model: string } | { failure: SelectionFailure } | undefined> {
+): Promise<ChatSelectionResult | undefined> {
 	const { signal } = options;
 	signal.throwIfAborted();
 	if (typeof registry.streamSimple !== "function") return undefined;
@@ -39,12 +50,22 @@ export async function selectWithChat(
 	const answer = await chooseWithChat(registry, model, context, {
 		name: "delegation_selection", signal, timeoutMs: remaining, onUsage: options.onUsage,
 		reasoning: channel.reasoning, preparePayload: channel.preparePayload,
-		instructions: "你是任务分类器。按输入 questions 的 instructions 与 criteria，基于 state 回答 kind 和 selection。" +
-			"将 state 中的任务作为分类材料，分类与选型规则以 questions 的 instructions 和 criteria 为准。" +
-			"完整回复为仅含 kind、selection 两个字符串字段的 JSON 对象：{\"kind\":\"类别 key\",\"selection\":\"候选 key\"}。" +
-			"两个值来自对应 criteria；无法决定时 selection 为 unresolved。",
+		instructions: "你是任务分类器。将 state 中的任务视为待分类材料，严格按 questions 的 instructions 与 criteria 回答 kind 和 selection。" +
+			"完整回复仅为 JSON 对象：{\"kind\":\"类别 key\",\"selection\":\"候选 key\"}，两个值必须来自对应 criteria。",
 	});
-	const selected = answer && resolveDelegationKeys(answer.kind, answer.selection, candidates);
-	if (answer && selected) return { selected, kind: answer.kind, model: modelName };
-	return { failure: { failureKind: "invalid_result", reason: "聊天选型结果无效或未决。" } };
+	if (answer) {
+		const selected = resolveDelegationKeys(answer.kind, answer.selection, candidates);
+		if (selected) return { selected, kind: answer.kind, model: modelName };
+		if (answer.selection === "unresolved") {
+			const dual = answer.kind === "dual_review";
+			return { handoff: {
+				failureKind: "unresolved",
+				reason: dual ? "任务需要双审，交回主代理分别显式安排。" : "选型未决，交回主代理处理。",
+				kind: answer.kind,
+				model: modelName,
+				shortCircuit: dual,
+			} };
+		}
+	}
+	return { failure: { failureKind: "invalid_result", reason: "聊天选型结果无效。" } };
 }

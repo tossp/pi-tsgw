@@ -2,7 +2,7 @@
 export type DelegationFailureKind =
 	| "timeout" | "cancelled" | "authentication" | "rate_limit" | "http" | "network"
 	| "invalid_response" | "unsupported" | "unknown" | "invalid_input" | "unavailable"
-	| "invalid_result" | "model_unavailable" | "selection_failed";
+	| "invalid_result" | "unresolved" | "model_unavailable" | "selection_failed";
 
 export interface SelectionFailure {
 	failureKind: DelegationFailureKind;

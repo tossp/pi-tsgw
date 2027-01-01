@@ -1,6 +1,6 @@
 import type { Api, ClassifierContext, Model, Usage } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { selectWithChat } from "./chat-selection.ts";
+import { selectWithChat, type ChatHandoff } from "./chat-selection.ts";
 import { chatFailure, type SelectionFailure } from "./failure.ts";
 import type { DelegationCandidate } from "./policy.ts";
 import { SELECTION_CHANNELS, type SelectionChannel } from "./selection-channels.ts";
@@ -25,6 +25,10 @@ interface SelectionWinner {
 	kind: string;
 	source: SelectionSource;
 }
+export interface SelectionHandoff extends SelectionFailure {
+	kind: string;
+	source: SelectionSource;
+}
 
 /** 上游忽略 signal 时也结束本地等待。 */
 export function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -41,10 +45,12 @@ export async function selectInStages(
 	context: ClassifierContext,
 	candidates: readonly DelegationCandidate[],
 	options: SelectionOptions,
-): Promise<{ winner: SelectionWinner } | { failure: SelectionFailure }> {
+): Promise<{ winner: SelectionWinner } | { handoff: SelectionHandoff } | { failure: SelectionFailure }> {
 	const { primary, primaryTimeoutMs, backup } = SELECTION_CHANNELS;
 	const failures: SelectionFailure[] = [];
-	const chat = async (channel: SelectionChannel, signal: AbortSignal, deadlineMs: number) => {
+	const chat = async (
+		channel: SelectionChannel, signal: AbortSignal, deadlineMs: number,
+	): Promise<{ winner: SelectionWinner } | { handoff: ChatHandoff } | undefined> => {
 		let source: SelectionSource | undefined;
 		let failure: SelectionFailure | undefined;
 		try {
@@ -56,8 +62,10 @@ export async function selectInStages(
 			}), signal);
 			signal.throwIfAborted();
 			if (Date.now() >= deadlineMs) throw new Error("Request timed out");
-			if (result && !("failure" in result))
-				return { selected: result.selected, kind: result.kind, source: { type: "chat", model: result.model } } satisfies SelectionWinner;
+			if (result && "selected" in result)
+				return { winner: { selected: result.selected, kind: result.kind, source: { type: "chat", model: result.model } } satisfies SelectionWinner };
+			if (result && "handoff" in result)
+				return { handoff: result.handoff };
 			failure = result?.failure;
 		} catch (error) {
 			if (!signal.aborted) failure = chatFailure(error instanceof Error ? error.message : undefined);
@@ -72,15 +80,27 @@ export async function selectInStages(
 		return undefined;
 	};
 
+	const toHandoff = (handoff: ChatHandoff): { handoff: SelectionHandoff } => ({
+		handoff: {
+			failureKind: handoff.failureKind,
+			reason: handoff.reason,
+			kind: handoff.kind,
+			source: { type: "chat", model: handoff.model },
+		},
+	});
+
 	const primaryDeadline = Math.min(options.deadlineMs, Date.now() + primaryTimeoutMs);
 	const primarySignal = AbortSignal.any([options.signal, AbortSignal.timeout(primaryTimeoutMs)]);
-	const winner = await chat(primary, primarySignal, primaryDeadline);
+	const primaryResult = await chat(primary, primarySignal, primaryDeadline);
 	options.signal.throwIfAborted();
-	if (winner) return { winner };
+	if (primaryResult && "winner" in primaryResult) return primaryResult;
+	if (primaryResult && primaryResult.handoff.shortCircuit) return toHandoff(primaryResult.handoff);
 
-	const fallback = await chat(backup, options.signal, options.deadlineMs);
+	const fallbackResult = await chat(backup, options.signal, options.deadlineMs);
 	options.signal.throwIfAborted();
-	if (fallback) return { winner: fallback };
+	if (fallbackResult && "winner" in fallbackResult) return fallbackResult;
+	if (fallbackResult) return toHandoff(fallbackResult.handoff);
+	if (primaryResult) return toHandoff(primaryResult.handoff);
 	if (failures.length > 1) return { failure: { reason: "所有选型通道均未返回有效结果。", failureKind: "selection_failed" } };
 	return { failure: failures[0] ?? { reason: "没有可用的 TSGW 聊天选型通道。", failureKind: "unavailable" } };
 }

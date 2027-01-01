@@ -74,6 +74,13 @@ export async function selectTaskModel(
 			onError: error => { selectionErrors.push(error); },
 		});
 		if (Date.now() >= deadlineMs) return failure("分类选型超时（15 秒上限）。", "timeout");
+		if ("handoff" in result) {
+			return {
+				...failure(result.handoff.reason, result.handoff.failureKind),
+				kind: result.handoff.kind,
+				selectionSource: result.handoff.source,
+			};
+		}
 		if ("failure" in result) return failure(result.failure.reason, result.failure.failureKind);
 		const { selected, kind, source } = result.winner;
 		// 分类过程中目录可能刷新；必须再次校验，不能静默选另一个模型。
